@@ -56,7 +56,7 @@ def gemini_json_response(prompt, audio_part=None, max_output_tokens=1400):
     if audio_part is not None:
         contents.append(audio_part)
 
-              response = client.models.generate_content(
+     response = client.models.generate_content(
         model=GEMINI_MODEL,
         contents=contents,
         config=types.GenerateContentConfig(
