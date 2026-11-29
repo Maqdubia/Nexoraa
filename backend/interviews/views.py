@@ -1,9 +1,13 @@
+import difflib
 import json
 import logging
 import os
+import random
 import re
 
-from groq import Groq
+from django.utils import timezone
+from google import genai
+from google.genai import types
 
 from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
@@ -16,104 +20,101 @@ from .serializers import InterviewSerializer
 
 logger = logging.getLogger(__name__)
 
-GROQ_API_KEY = os.getenv("GROQ_API_KEY")
-GROQ_MODEL = "openai/gpt-oss-20b"
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_INTERVIEW_MODEL", "gemini-3.8-flash")
+MAX_AUDIO_BYTES = 12 * 1024 * 1024
+
+ALLOWED_AUDIO_TYPES = {
+    "audio/webm",
+    "audio/ogg",
+    "audio/mp4",
+    "audio/mpeg",
+    "audio/mp3",
+    "audio/wav",
+    "audio/aac",
+    "audio/flac",
+    "audio/opus",
+}
 
 
-def ask_ai(prompt):
-    """
-    Generate structured interview content using Groq.
-    This works with the deployed Django service without local Ollama.
-    """
-
-    if not GROQ_API_KEY:
+def gemini_json_response(prompt, audio_part=None, max_output_tokens=1400):
+    """Ask Gemini for JSON, optionally attaching a spoken answer."""
+    if not GEMINI_API_KEY:
         raise RuntimeError(
-            "GROQ_API_KEY is missing from the Render environment."
+            "GEMINI_API_KEY is not configured in the Render environment."
         )
+
+    client = genai.Client(
+        api_key=GEMINI_API_KEY,
+        http_options=types.HttpOptions(
+            timeout=60000,
+            retry_options=types.HttpRetryOptions(attempts=1),
+        ),
+    )
+
+    contents = [prompt]
+    if audio_part is not None:
+        contents.append(audio_part)
+
+    response = client.models.generate_content(
+        model=GEMINI_MODEL,
+        contents=contents,
+        config=types.GenerateContentConfig(
+            response_mime_type="application/json",
+            max_output_tokens=max_output_tokens,
+            temperature=0.85,
+        ),
+    )
+
+    raw_text = (response.text or "").strip()
+    if not raw_text:
+        raise RuntimeError("Gemini returned an empty response.")
 
     try:
-        client = Groq(
-            api_key=GROQ_API_KEY,
-            timeout=25.0,
-            max_retries=0,
-        )
+        result = json.loads(raw_text)
+    except json.JSONDecodeError:
+        match = re.search(r"\{.*\}", raw_text, re.DOTALL)
+        if not match:
+            raise RuntimeError("Gemini returned invalid JSON.")
+        result = json.loads(match.group(0))
 
-        response = client.chat.completions.create(
-            model=GROQ_MODEL,
-            messages=[
-                {
-                    "role": "system",
-                    "content": (
-                        "You are Nexora's professional AI interview coach. "
-                        "Generate accurate, role-specific interview content. "
-                        "Return only a valid JSON object without Markdown."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": prompt,
-                },
-            ],
-            response_format={"type": "json_object"},
-            max_completion_tokens=1000,
-            reasoning_effort="low",
-            include_reasoning=False,
-        )
+    if not isinstance(result, dict):
+        raise RuntimeError("Gemini returned an unexpected response format.")
 
-        content = response.choices[0].message.content
+    return result
 
-        if not content:
-            raise RuntimeError("The AI returned an empty response.")
 
-        content = content.strip()
-        content = re.sub(r"^```(?:json)?\s*", "", content)
-        content = re.sub(r"\s*```$", "", content)
+def normalize_question(value):
+    return re.sub(r"[^a-z0-9]+", " ", value.lower()).strip()
 
-        try:
-            result = json.loads(content)
-        except json.JSONDecodeError:
-            match = re.search(r"\{.*\}", content, re.DOTALL)
 
-            if not match:
-                raise RuntimeError(
-                    "The AI returned an invalid JSON response."
-                )
-
-            result = json.loads(match.group(0))
-
-        if not isinstance(result, dict):
-            raise RuntimeError("The AI returned an invalid response.")
-
-        return result
-
-    except RuntimeError:
-        raise
-
-    except Exception as error:
-        logger.exception("Groq interview request failed.")
-        raise RuntimeError(
-            "The AI interview service is currently unavailable. "
-            "Please try again."
-        ) from error
+def get_database_interview_type(interview_type):
+    return {
+        "Technical": "Python",
+        "HR": "HR",
+        "Behavioral": "HR",
+    }.get(interview_type, interview_type)
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def generate_question(request):
-
     role = str(request.data.get("role", "")).strip()
     level = str(request.data.get("level", "Fresher")).strip()
     interview_type = str(
         request.data.get("interview_type", "Technical")
     ).strip()
-
-    previous_questions = request.data.get(
-        "previous_questions", []
-    )
+    previous_questions = request.data.get("previous_questions", [])
 
     if not role:
         return Response(
             {"error": "Please provide a target job role."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if len(role) > 150 or len(level) > 50:
+        return Response(
+            {"error": "Role or experience level is too long."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -129,52 +130,119 @@ def generate_question(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    database_type = get_database_interview_type(interview_type)
+
+    # Avoid questions answered in earlier sessions of the same interview type.
+    saved_questions = list(
+        InterviewAnswer.objects.filter(
+            interview__user=request.user,
+            interview__interview_type=database_type,
+        )
+        .order_by("-created_at")
+        .values_list("question", flat=True)[:40]
+    )
+
+    combined_questions = []
+    seen = set()
+    for item in list(previous_questions) + saved_questions:
+        question_text = str(item).strip()
+        signature = normalize_question(question_text)
+        if question_text and signature and signature not in seen:
+            seen.add(signature)
+            combined_questions.append(question_text[:500])
+
     previous_text = "\n".join(
-        str(question)[:500]
-        for question in previous_questions[-10:]
-    ) or "None"
+        f"- {question}" for question in combined_questions[:60]
+    ) or "No questions have been asked for this practice history yet."
 
-    prompt = f"""
-Generate exactly ONE useful interview question.
+    question_styles = [
+        "a practical real-world scenario",
+        "a troubleshooting or debugging situation",
+        "a fundamentals and concepts question",
+        "a design or decision-making question",
+        "a comparison or trade-off question",
+        "a project-based question",
+    ]
+    selected_style = random.choice(question_styles)
 
-Target job role: {role}
+    base_prompt = f"""
+Create one fresh interview question for Nexora.
+
+Role: {role}
 Experience level: {level}
 Interview type: {interview_type}
+Preferred question style for this turn: {selected_style}
 
-Previously asked questions:
+Previously asked questions for this practice history:
 {previous_text}
 
-Do not repeat previously asked questions.
-
-Return this JSON structure:
-{{
-    "question": "The interview question",
-    "tip": "A short preparation hint"
-}}
-
-Keep the question relevant to the role and experience level.
+Requirements:
+- Ask exactly one question.
+- Do not repeat, paraphrase, or slightly reword any question in the history.
+- Test a different skill, concept, scenario, or decision from the history.
+- Keep the difficulty appropriate for the experience level.
+- Make the question specific to the target role, not generic.
+- Rotate between fundamentals, practical scenarios, debugging, projects,
+  trade-offs, and problem-solving.
+- Provide one short preparation tip.
+- Return a JSON object with exactly these keys: question, tip.
 """
 
     try:
-        result = ask_ai(prompt)
+        result = None
+        question = ""
 
-        question = result.get("question")
-        tip = result.get("tip", "")
+        # Retry once if Gemini returns an exact or near-duplicate question.
+        for attempt in range(2):
+            prompt = base_prompt
+            if attempt == 1:
+                prompt += """
+The previous generated question was too similar to an earlier question.
+Choose a clearly different topic and a meaningfully different scenario.
+Do not reuse the same concept with different wording.
+"""
+            result = gemini_json_response(prompt, max_output_tokens=500)
+            candidate = result.get("question")
 
-        if not isinstance(question, str) or not question.strip():
+            if not isinstance(candidate, str) or not candidate.strip():
+                continue
+
+            candidate = candidate.strip()
+            normalized = normalize_question(candidate)
+            duplicate = any(
+                normalized == normalize_question(old)
+                or difflib.SequenceMatcher(
+                    None, normalized, normalize_question(old)
+                ).ratio() >= 0.88
+                for old in combined_questions
+            )
+
+            if not duplicate:
+                question = candidate
+                break
+
+        if not question:
             return Response(
-                {"error": "The AI did not generate a valid question."},
+                {
+                    "error": (
+                        "Gemini could not create a sufficiently different "
+                        "question. Please generate the next question again."
+                    )
+                },
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 
+        tip = result.get("tip", "")
         return Response({
-            "question": question.strip(),
+            "question": question,
             "tip": tip.strip() if isinstance(tip, str) else "",
+            "provider": "Gemini",
         })
 
-    except RuntimeError as error:
+    except Exception as error:
+        logger.exception("Gemini interview question generation failed.")
         return Response(
-            {"error": str(error)},
+            {"error": str(error) or "Gemini could not generate a question."},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
@@ -182,22 +250,14 @@ Keep the question relevant to the role and experience level.
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def evaluate_answer(request):
-
     interview_id = request.data.get("interview_id")
     question = str(request.data.get("question", "")).strip()
-    answer = str(request.data.get("answer", "")).strip()
+    typed_answer = str(request.data.get("answer", "")).strip()
 
-    role = str(
-        request.data.get("role", "Software Developer")
-    ).strip()
-
-    level = str(
-        request.data.get("level", "Fresher")
-    ).strip()
-
-    interview_type = str(
-        request.data.get("interview_type", "Technical")
-    ).strip()
+    role = str(request.data.get("role", "Software Developer")).strip()
+    level = str(request.data.get("level", "Fresher")).strip()
+    interview_type = str(request.data.get("interview_type", "Technical")).strip()
+    audio_file = request.FILES.get("audio")
 
     if not interview_id:
         return Response(
@@ -205,9 +265,9 @@ def evaluate_answer(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if not question or not answer:
+    if not question or (not typed_answer and not audio_file):
         return Response(
-            {"error": "Question and answer are required."},
+            {"error": "Provide a typed answer or record a voice answer."},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -222,60 +282,149 @@ def evaluate_answer(request):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    prompt = f"""
-Evaluate the candidate's interview answer professionally.
+    audio_part = None
+    audio_present = audio_file is not None
 
-Target role: {role}
+    if audio_file:
+        if audio_file.size > MAX_AUDIO_BYTES:
+            return Response(
+                {"error": "Audio is too large. Please record a shorter answer."},
+                status=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            )
+
+        mime_type = (
+            audio_file.content_type or "audio/webm"
+        ).split(";")[0].strip().lower()
+
+        if mime_type not in ALLOWED_AUDIO_TYPES:
+            return Response(
+                {
+                    "error": (
+                        "Unsupported audio format. Please use the browser's "
+                        "voice recorder and try again."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        audio_bytes = audio_file.read()
+        if not audio_bytes:
+            return Response(
+                {"error": "The voice recording was empty. Please record again."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        audio_part = types.Part.from_bytes(
+            data=audio_bytes,
+            mime_type=mime_type,
+        )
+
+    if audio_present:
+        prompt = f"""
+You are evaluating a spoken answer in a practice interview.
+
+Role: {role}
 Experience level: {level}
 Interview type: {interview_type}
+Question: {question}
 
-Interview question:
-{question}
+The attached audio is the candidate's spoken answer.
 
-Candidate's answer:
-{answer}
+Tasks:
+1. Transcribe the spoken answer faithfully in its original language.
+   Do not invent missing words. Mark unintelligible portions as [unclear].
+2. Evaluate answer substance for correctness, relevance, completeness,
+   structure, and use of examples.
+3. Assess observable speaking delivery only: intelligibility, pace,
+   audible pauses, repeated filler words, and vocal audibility/stability.
 
-Evaluate accuracy, relevance, clarity and completeness.
+Important safeguards:
+- The delivery score estimates interview presentation delivery. It is NOT
+  a measurement of inner confidence, personality, emotion, honesty,
+  intelligence, age, gender, or mental state.
+- Do not penalize accent, dialect, language variety, or disability-related
+  speech differences.
+- Do not claim to know whether the candidate feels confident or nervous.
+- If the recording is too short, noisy, or unclear to assess, set
+  delivery_score to null and explain that the audio was insufficient.
+- Score answer content from 0 to 10.
+- If delivery can be assessed, score it from 0 to 10 using only the
+  observable delivery indicators above.
+- Make feedback constructive and actionable.
 
-Return ONLY this JSON structure:
-{{
-    "score": 7,
-    "strengths": [
-        "A strength demonstrated by the candidate"
-    ],
-    "improvements": [
-        "A practical area to improve"
-    ],
-    "sample_answer": "A strong example answer"
-}}
+Return a JSON object with these keys:
+transcript, score, strengths, improvements, sample_answer,
+delivery_score, delivery_assessment, delivery_metrics.
 
-Rules:
-- Score must be between 0 and 10.
-- Be constructive and fair.
-- Do not give a high score to an incorrect answer.
-- Keep feedback specific to the candidate's answer.
+delivery_metrics must contain short observations for:
+pace, clarity, pauses, filler_words, audibility.
+"""
+    else:
+        prompt = f"""
+Evaluate this typed mock-interview answer professionally.
+
+Role: {role}
+Experience level: {level}
+Interview type: {interview_type}
+Question: {question}
+Candidate answer: {typed_answer}
+
+Evaluate correctness, relevance, completeness, structure, and examples.
+Be fair, constructive, and specific. Score from 0 to 10.
+
+Return a JSON object with these keys:
+score, strengths, improvements, sample_answer.
 """
 
     try:
-        result = ask_ai(prompt)
+        result = gemini_json_response(
+            prompt,
+            audio_part=audio_part,
+            max_output_tokens=1400,
+        )
 
         try:
             score = int(round(float(result.get("score", 0))))
         except (TypeError, ValueError):
-            raise ValueError("Invalid evaluation score.")
+            raise ValueError("Gemini returned an invalid answer score.")
 
         score = max(0, min(10, score))
-
         strengths = result.get("strengths", [])
         improvements = result.get("improvements", [])
         sample_answer = str(result.get("sample_answer", ""))
 
         if not isinstance(strengths, list):
             strengths = [str(strengths)]
-
         if not isinstance(improvements, list):
             improvements = [str(improvements)]
 
+        transcript = ""
+        delivery_score = None
+        delivery_assessment = ""
+        delivery_metrics = {}
+
+        if audio_present:
+            transcript = str(result.get("transcript", "")).strip()
+            if not transcript:
+                raise ValueError("Gemini could not transcribe the voice answer.")
+
+            raw_delivery_score = result.get("delivery_score")
+            if raw_delivery_score is not None:
+                try:
+                    delivery_score = max(
+                        0, min(10, int(round(float(raw_delivery_score))))
+                    )
+                except (TypeError, ValueError):
+                    delivery_score = None
+
+            delivery_assessment = str(
+                result.get("delivery_assessment", "")
+            ).strip()
+            delivery_metrics = result.get("delivery_metrics", {})
+            if not isinstance(delivery_metrics, dict):
+                delivery_metrics = {}
+
+        saved_answer = transcript if audio_present else typed_answer
         feedback = (
             "Strengths: "
             + "; ".join(map(str, strengths))
@@ -283,10 +432,28 @@ Rules:
             + "; ".join(map(str, improvements))
         )
 
-        InterviewAnswer.objects.create(
+        if audio_present:
+            delivery_label = (
+                f"{delivery_score}/10"
+                if delivery_score is not None
+                else "Not enough audio to assess"
+            )
+            feedback += (
+                "\nSpeaking delivery estimate: "
+                + delivery_label
+                + "\nDelivery notes: "
+                + (delivery_assessment or "No additional delivery notes.")
+            )
+            if delivery_metrics:
+                feedback += "\nDelivery indicators: " + "; ".join(
+                    f"{key.replace('_', ' ').title()}: {value}"
+                    for key, value in delivery_metrics.items()
+                )
+
+        answer_record = InterviewAnswer.objects.create(
             interview=interview,
             question=question,
-            answer=answer,
+            answer=saved_answer,
             score=score,
             feedback=feedback,
         )
@@ -295,35 +462,42 @@ Rules:
             interview.answers.values_list("score", flat=True)
         )
 
-        interview.save(update_fields=["total_score"])
+        if interview.answers.count() >= interview.total_questions:
+            interview.completed_at = timezone.now()
+            interview.save(update_fields=["total_score", "completed_at"])
+        else:
+            interview.save(update_fields=["total_score"])
 
         return Response({
+            "id": answer_record.id,
+            "answer": saved_answer,
+            "transcript": transcript,
             "score": score,
             "strengths": strengths,
             "improvements": improvements,
             "sample_answer": sample_answer,
+            "delivery_score": delivery_score,
+            "delivery_assessment": delivery_assessment,
+            "delivery_metrics": delivery_metrics,
             "saved": True,
             "total_score": interview.total_score,
             "answers_saved": interview.answers.count(),
         })
 
     except RuntimeError as error:
+        logger.exception("Gemini interview evaluation failed.")
         return Response(
             {"error": str(error)},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
-
-    except (ValueError, TypeError, KeyError):
-        logger.exception("Interview evaluation response was invalid.")
-
+    except (ValueError, TypeError, KeyError) as error:
+        logger.exception("Gemini interview evaluation response was invalid.")
         return Response(
-            {"error": "Could not process the AI evaluation."},
+            {"error": str(error) or "Could not process the AI evaluation."},
             status=status.HTTP_502_BAD_GATEWAY,
         )
-
     except Exception:
         logger.exception("Interview evaluation failed.")
-
         return Response(
             {"error": "Interview evaluation failed. Please try again."},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -333,26 +507,21 @@ Rules:
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def interview_history(request):
-
     interviews = Interview.objects.filter(
         user=request.user
     ).order_by("-created_at")
 
     serializer = InterviewSerializer(interviews, many=True)
-
     return Response(serializer.data)
 
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def start_interview(request):
-
     interview_type = str(
         request.data.get("interview_type", "Python")
     ).strip()
-
     total_questions = request.data.get("total_questions", 5)
-
     allowed_types = ["Python", "React", "SQL", "HR"]
 
     if interview_type not in allowed_types:
