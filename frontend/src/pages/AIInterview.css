@@ -337,7 +337,6 @@ padding: 26px 18px;
 .interview-results {
     padding: 24px;
 }
-
 }
 
 @media (max-width: 650px) {
@@ -397,7 +396,6 @@ padding: 20px 14px;
 .interview-secondary-button {
     min-height: 44px;
 }
-
 }
 
 @media (max-width: 360px) {
@@ -424,7 +422,6 @@ padding: 16px 10px;
 .question-top {
     font-size: 12px;
 }
-
 }
 
 /* ACCESSIBILITY */
@@ -447,4 +444,135 @@ outline-offset: 3px;
 .question-progress div {
 transition: none;
 }
+}
+
+/* VOICE ANSWER AND DELIVERY FEEDBACK */
+.voice-answer-panel {
+    box-sizing: border-box;
+    margin-top: 22px;
+    padding: 18px;
+    border: 1px solid #E1E5DA;
+    border-radius: 12px;
+    background: #F7F7F2;
+}
+
+.voice-answer-heading,
+.voice-control-row,
+.voice-preview {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.voice-answer-heading strong {
+    color: #3A4726;
+}
+
+.voice-answer-heading span,
+.voice-privacy-note {
+    color: #78816F;
+    font-size: 12px;
+}
+
+.voice-answer-panel > p {
+    color: #68715D;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.voice-record-button,
+.voice-remove-button {
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 1px solid #CFD6C8;
+    border-radius: 9px;
+    background: #FFFFFF;
+    color: #3A4726;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.voice-record-button.is-recording {
+    border-color: #A94F4F;
+    background: #FFF1EF;
+    color: #923C3C;
+}
+
+.voice-record-button:disabled,
+.voice-remove-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.voice-status {
+    color: #923C3C;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.voice-error {
+    color: #A33C37 !important;
+    font-size: 13px;
+}
+
+.voice-preview {
+    justify-content: flex-start;
+    margin-top: 12px;
+}
+
+.voice-preview audio {
+    width: min(100%, 360px);
+    height: 40px;
+}
+
+.voice-privacy-note {
+    margin-bottom: 0;
+}
+
+.transcript-label {
+    color: #78816F !important;
+    font-size: 12px;
+    font-style: italic;
+}
+
+.voice-delivery-result {
+    margin-top: 18px;
+    padding: 16px;
+    border: 1px solid #D7DFCC;
+    border-radius: 10px;
+    background: #F4F6EF;
+}
+
+.voice-delivery-result h4 {
+    margin: 0 0 10px;
+    color: #3A4726;
+}
+
+.voice-delivery-result p,
+.voice-metric-list {
+    color: #50594A;
+    font-size: 13px;
+    line-height: 1.65;
+}
+
+.voice-metric-list {
+    margin-bottom: 0;
+    padding-left: 20px;
+}
+
+@media (max-width: 650px) {
+    .voice-control-row,
+    .voice-preview {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .voice-record-button,
+    .voice-remove-button {
+        width: 100%;
+    }
 }
