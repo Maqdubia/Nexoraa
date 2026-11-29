@@ -106,11 +106,173 @@ def get_database_interview_type(interview_type):
     }.get(interview_type, interview_type)
 
 
+EXPERIENCE_LEVEL_ALIASES = {
+    "fresher": "Fresher",
+    "entry level": "Entry Level",
+    "entry-level": "Entry Level",
+    "intermediate": "Intermediate",
+    "experienced": "Experienced",
+}
+
+
+EXPERIENCE_LEVEL_PROFILES = {
+    "Fresher": {
+        "candidate_profile": (
+            "A student, recent graduate, or candidate with little or no full-time professional experience. "
+            "They may use college assignments, self-learning, internships, hackathons, and personal projects as examples."
+        ),
+        "difficulty": "Beginner to easy-moderate. Start with fundamentals and build toward a small, familiar application task.",
+        "answer_expectations": (
+            "Expect clear explanations of core concepts, simple examples, basic code or query reasoning, "
+            "and an honest explanation of a college or personal project. Do not expect production ownership or senior-level experience."
+        ),
+        "out_of_scope": (
+            "Do not ask system-design interviews, microservices-versus-monolith trade-offs, distributed systems, "
+            "advanced scaling, deep performance tuning, complex security architecture, Kubernetes, or multi-region deployment. "
+            "Do not require prior professional production experience."
+        ),
+        "focus_by_type": {
+            "Technical": [
+                "Programming-language fundamentals relevant to the role, such as variables, data types, conditions, loops, functions, collections, or basic OOP.",
+                "Framework fundamentals relevant to the role, such as Django URLs, views, models and serializers, or React components, props and state.",
+                "Basic web and API concepts, such as HTTP methods, JSON, request-response flow, REST endpoints, and how a frontend calls an API.",
+                "Database fundamentals, such as tables, primary keys, foreign keys, simple SELECT queries, filtering, sorting, and basic joins.",
+                "One small code-reading, output-prediction, validation, or beginner-friendly debugging task.",
+                "Explaining a college, internship, hackathon, or personal project and one specific contribution made to it.",
+            ],
+            "HR": [
+                "A concise self-introduction based on education, skills, and genuine project experience.",
+                "Why the candidate chose this role and what interests them about the work.",
+                "A college, internship, hackathon, or personal project they can explain clearly.",
+                "Strengths, an area they are learning, and how they approach learning unfamiliar tools.",
+                "Why they are applying for their first professional opportunity and what they hope to learn.",
+            ],
+            "Behavioral": [
+                "Working with classmates or teammates on a college or personal project.",
+                "Learning an unfamiliar concept or tool to complete an assignment or project.",
+                "Handling a deadline during exams, coursework, an internship, or a project.",
+                "Recognizing and correcting a mistake in code or a project.",
+                "Receiving feedback and using it to improve a project or skill.",
+            ],
+        },
+    },
+    "Entry Level": {
+        "candidate_profile": (
+            "A candidate beginning their career who understands fundamentals and may have internship, training, or small project experience."
+        ),
+        "difficulty": "Easy to moderate. Focus on applying fundamentals to common day-to-day tasks with guidance.",
+        "answer_expectations": (
+            "Expect a practical explanation of how to implement a small feature, connect common components, test basic behavior, or debug a familiar issue."
+        ),
+        "out_of_scope": (
+            "Avoid senior system-design exercises, distributed architecture, multi-region scaling, and assumptions of independent ownership of large production systems."
+        ),
+        "focus_by_type": {
+            "Technical": [
+                "Implementing a small role-specific feature using common language or framework fundamentals.",
+                "Connecting a frontend form or component to a REST API and handling a successful or failed response.",
+                "Performing basic CRUD operations and writing straightforward SQL queries.",
+                "Finding and fixing a common beginner-to-junior bug in code, validation, or API handling.",
+                "Explaining a project or internship contribution and the steps used to build or test it.",
+            ],
+            "HR": [
+                "Summarizing education, internship or training, projects, and relevant skills.",
+                "Explaining interest in the role and readiness to learn in a team.",
+                "Describing a project contribution and how the candidate handled a challenge.",
+                "Discussing feedback, communication, and collaboration with a team.",
+                "Explaining how the candidate prioritizes learning and assigned tasks.",
+            ],
+            "Behavioral": [
+                "Collaborating with a teammate to complete a feature or assignment.",
+                "Debugging an issue and explaining the steps taken to resolve it.",
+                "Managing competing tasks or a short deadline.",
+                "Adapting after receiving feedback on work.",
+                "Taking responsibility for a small task from start to finish.",
+            ],
+        },
+    },
+    "Intermediate": {
+        "candidate_profile": (
+            "A developer with practical experience who can independently implement features and troubleshoot common application problems."
+        ),
+        "difficulty": "Moderate to challenging. Expect applied implementation, debugging, testing, and scoped design decisions.",
+        "answer_expectations": (
+            "Expect clear implementation steps, justified choices, realistic debugging methods, testing considerations, and awareness of maintainability and performance."
+        ),
+        "out_of_scope": (
+            "Do not assume principal-engineer or enterprise-architect responsibilities unless explicitly relevant to the role."
+        ),
+        "focus_by_type": {
+            "Technical": [
+                "Implementing and testing a feature across the main parts of the stack.",
+                "Debugging API, database, state-management, or integration issues.",
+                "Improving a slow endpoint or frontend flow using appropriate profiling and ordinary optimization techniques.",
+                "Choosing a suitable API, data model, authentication, or component approach for a bounded feature.",
+                "Explaining maintainability, test coverage, error handling, and deployment considerations for a feature.",
+            ],
+            "HR": [
+                "Describing ownership of a feature and coordination with others.",
+                "Handling changing requirements or competing priorities.",
+                "Explaining a difficult technical or team challenge and its outcome.",
+                "Communicating risks, delays, or implementation trade-offs.",
+                "Explaining professional growth and areas of deeper expertise.",
+            ],
+            "Behavioral": [
+                "Resolving a disagreement about an implementation approach.",
+                "Taking ownership of a bug or delivery issue.",
+                "Prioritizing work when requirements or deadlines change.",
+                "Helping a teammate understand or resolve a technical issue.",
+                "Learning from a project setback and changing the approach.",
+            ],
+        },
+    },
+    "Experienced": {
+        "candidate_profile": (
+            "An experienced professional expected to make independent engineering decisions and explain their impact."
+        ),
+        "difficulty": "Challenging. Include architecture, security, reliability, scalability, system trade-offs, and technical leadership where relevant.",
+        "answer_expectations": (
+            "Expect well-reasoned decisions, alternatives, operational considerations, measurable impact, and lessons from real delivery experience."
+        ),
+        "out_of_scope": "Do not reduce the interview to definitions only; require applied reasoning appropriate to the role.",
+        "focus_by_type": {
+            "Technical": [
+                "Designing an application or service boundary and explaining architectural trade-offs.",
+                "Scaling, reliability, observability, and performance decisions for production systems.",
+                "Security, authentication, authorization, and data-protection decisions.",
+                "Diagnosing complex cross-service, concurrency, or production incidents.",
+                "Technical leadership, maintainability, migration strategy, and engineering standards.",
+            ],
+            "HR": [
+                "Leading teams, mentoring, and managing delivery outcomes.",
+                "Handling organizational conflict or difficult stakeholder expectations.",
+                "Making high-impact decisions under uncertainty.",
+                "Explaining measurable business and technical impact.",
+                "Discussing leadership style and strategic career direction.",
+            ],
+            "Behavioral": [
+                "Leading a high-impact project through ambiguity.",
+                "Managing a serious production issue or delivery risk.",
+                "Resolving conflict between teams or stakeholders.",
+                "Coaching others and improving team execution.",
+                "Making a difficult decision and explaining its long-term outcome.",
+            ],
+        },
+    },
+}
+
+
+def normalize_experience_level(value):
+    key = re.sub(r"\s+", " ", str(value or "").strip().lower())
+    return EXPERIENCE_LEVEL_ALIASES.get(key)
+
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def generate_question(request):
     role = str(request.data.get("role", "")).strip()
-    level = str(request.data.get("level", "Fresher")).strip()
+    raw_level = str(request.data.get("level", "Fresher")).strip()
+    level = normalize_experience_level(raw_level)
     interview_type = str(
         request.data.get("interview_type", "Technical")
     ).strip()
@@ -122,9 +284,20 @@ def generate_question(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if len(role) > 150 or len(level) > 50:
+    if len(role) > 150 or len(raw_level) > 50:
         return Response(
             {"error": "Role or experience level is too long."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not level:
+        return Response(
+            {
+                "error": (
+                    "Invalid experience level. Choose Fresher, Entry Level, "
+                    "Intermediate, or Experienced."
+                )
+            },
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -165,37 +338,50 @@ def generate_question(request):
         f"- {question}" for question in combined_questions[:60]
     ) or "No questions have been asked for this practice history yet."
 
-    question_styles = [
-        "a practical real-world scenario",
-        "a troubleshooting or debugging situation",
-        "a fundamentals and concepts question",
-        "a design or decision-making question",
-        "a comparison or trade-off question",
-        "a project-based question",
-    ]
-    selected_style = random.choice(question_styles)
+    level_profile = EXPERIENCE_LEVEL_PROFILES[level]
+    focus_areas = level_profile["focus_by_type"][interview_type]
+    selected_focus = random.choice(focus_areas)
+    approved_focus_text = "\n".join(
+        f"- {focus}" for focus in focus_areas
+    )
 
     base_prompt = f"""
-Create one fresh interview question for Nexora.
+You are Nexora's technical and career interviewer. Generate exactly ONE interview question.
 
-Role: {role}
-Experience level: {level}
+CANDIDATE CONTEXT
+Target job role: {role}
+Selected experience level: {level}
 Interview type: {interview_type}
-Preferred question style for this turn: {selected_style}
+Candidate profile: {level_profile['candidate_profile']}
+Required difficulty: {level_profile['difficulty']}
+Expected answer depth: {level_profile['answer_expectations']}
+
+STRICT LEVEL BOUNDARIES
+{level_profile['out_of_scope']}
+The selected level is a hard constraint, not a loose suggestion. Do not quietly raise the difficulty.
+Do not confuse a candidate's job title with years of experience. A Fresher applying for a Full Stack Developer role is still a beginner candidate.
+
+APPROVED FOCUS AREAS FOR THIS LEVEL AND INTERVIEW TYPE
+{approved_focus_text}
+
+Preferred focus area for this turn: {selected_focus}
+Use the preferred focus area unless the question history clearly shows that the same skill was already tested. If it was already tested, choose a different untested area from the approved list.
 
 Previously asked questions for this practice history:
 {previous_text}
 
-Requirements:
-- Ask exactly one question.
-- Do not repeat, paraphrase, or slightly reword any question in the history.
-- Test a different skill, concept, scenario, or decision from the history.
-- Keep the difficulty appropriate for the experience level.
-- Make the question specific to the target role, not generic.
-- Rotate between fundamentals, practical scenarios, debugging, projects,
-  trade-offs, and problem-solving.
-- Provide one short preparation tip.
-- Return a JSON object with exactly these keys: question, tip.
+QUESTION-WRITING RULES
+- Ask one clear, direct question about one main task or concept.
+- Make the question specific to the target role and interview type.
+- Use plain language that a candidate at the selected level can understand.
+- For Fresher, use college, internship, learning, or personal-project contexts; never assume full-time production experience.
+- For Fresher, a good question may ask the candidate to define, explain, compare two basic concepts, write a simple query, read a short code example, or describe a project contribution.
+- Do not combine several unrelated sub-questions into one long question.
+- Do not ask senior-level architecture or scaling questions when the selected level is Fresher or Entry Level.
+- Do not ask for an idealized textbook essay. The question should be answerable in roughly 30–90 seconds at Fresher level.
+- Avoid repeating or paraphrasing questions from the history. Test a different skill or concept.
+- Provide one short, helpful preparation tip. Do not reveal the answer in the tip.
+- Return valid JSON with exactly these keys: question, tip.
 """
 
     try:
@@ -265,7 +451,8 @@ def evaluate_answer(request):
     typed_answer = str(request.data.get("answer", "")).strip()
 
     role = str(request.data.get("role", "Software Developer")).strip()
-    level = str(request.data.get("level", "Fresher")).strip()
+    raw_level = str(request.data.get("level", "Fresher")).strip()
+    level = normalize_experience_level(raw_level)
     interview_type = str(request.data.get("interview_type", "Technical")).strip()
     audio_file = request.FILES.get("audio")
 
@@ -275,11 +462,24 @@ def evaluate_answer(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
+    if not level:
+        return Response(
+            {
+                "error": (
+                    "Invalid experience level. Choose Fresher, Entry Level, "
+                    "Intermediate, or Experienced."
+                )
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     if not question or (not typed_answer and not audio_file):
         return Response(
             {"error": "Provide a typed answer or record a voice answer."},
             status=status.HTTP_400_BAD_REQUEST,
         )
+
+    level_profile = EXPERIENCE_LEVEL_PROFILES[level]
 
     try:
         interview = Interview.objects.get(
@@ -348,6 +548,14 @@ Tasks:
 3. Assess observable speaking delivery only: intelligibility, pace,
    audible pauses, repeated filler words, and vocal audibility/stability.
 
+LEVEL-APPROPRIATE CONTENT EVALUATION
+Candidate profile: {level_profile['candidate_profile']}
+Expected answer depth: {level_profile['answer_expectations']}
+- Judge the answer against the selected experience level, not against a senior engineer's answer.
+- A Fresher can earn a strong score with an accurate basic explanation and a simple example.
+- Do not deduct points because a Fresher does not discuss architecture, scalability, production incidents, or advanced optimization unless the question explicitly and fairly requires it.
+- Keep the sample answer realistic for the selected level and role. For a Fresher, use clear fundamentals and a simple example rather than senior-level jargon.
+
 Important safeguards:
 - The delivery score estimates interview presentation delivery. It is NOT
   a measurement of inner confidence, personality, emotion, honesty,
@@ -357,7 +565,7 @@ Important safeguards:
 - Do not claim to know whether the candidate feels confident or nervous.
 - If the recording is too short, noisy, or unclear to assess, set
   delivery_score to null and explain that the audio was insufficient.
-- Score answer content from 0 to 10.
+- Score answer content from 0 to 10 according to the selected level.
 - If delivery can be assessed, score it from 0 to 10 using only the
   observable delivery indicators above.
 - Make feedback constructive and actionable.
@@ -380,7 +588,13 @@ Question: {question}
 Candidate answer: {typed_answer}
 
 Evaluate correctness, relevance, completeness, structure, and examples.
-Be fair, constructive, and specific. Score from 0 to 10.
+Candidate profile: {level_profile['candidate_profile']}
+Expected answer depth: {level_profile['answer_expectations']}
+- Judge the answer against the selected experience level, not against a senior engineer's answer.
+- A Fresher can earn a strong score with an accurate basic explanation and a simple example.
+- Do not deduct points because a Fresher does not discuss architecture, scalability, production incidents, or advanced optimization unless the question explicitly and fairly requires it.
+- Keep the sample answer realistic for the selected level and role. For a Fresher, use clear fundamentals and a simple example rather than senior-level jargon.
+Be fair, constructive, and specific. Score from 0 to 10 according to the selected level.
 
 Return a JSON object with these keys:
 score, strengths, improvements, sample_answer.
