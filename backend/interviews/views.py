@@ -21,7 +21,7 @@ from .serializers import InterviewSerializer
 logger = logging.getLogger(__name__)
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_INTERVIEW_MODEL", "gemini-3.8-flash")
+GEMINI_MODEL = os.getenv("GEMINI_INTERVIEW_MODEL", "gemini-3.5-flash-lite")
 MAX_AUDIO_BYTES = 12 * 1024 * 1024
 
 ALLOWED_AUDIO_TYPES = {
@@ -47,14 +47,16 @@ def gemini_json_response(prompt, audio_part=None, max_output_tokens=1400):
     client = genai.Client(
         api_key=GEMINI_API_KEY,
         http_options=types.HttpOptions(
-            timeout=60000,
+            # Keep the full call within the existing Gunicorn worker window.
+            timeout=50000,
             retry_options=types.HttpRetryOptions(
-                attempts=3,
+                attempts=2,
                 initial_delay=1.0,
-                max_delay=3.0,
+                max_delay=2.0,
                 exp_base=2.0,
-                jitter=1.0,
-                http_status_codes=[503],
+                jitter=0.5,
+                # Retry standard transient API failures, including 504.
+                http_status_codes=[408, 429, 500, 502, 503, 504],
             ),
         ),
     )
@@ -69,7 +71,6 @@ def gemini_json_response(prompt, audio_part=None, max_output_tokens=1400):
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             max_output_tokens=max_output_tokens,
-            temperature=0.85,
             thinking_config=types.ThinkingConfig(
                 thinking_level=types.ThinkingLevel.LOW
             ),
