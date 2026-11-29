@@ -56,18 +56,18 @@ def gemini_json_response(prompt, audio_part=None, max_output_tokens=1400):
     if audio_part is not None:
         contents.append(audio_part)
 
-        response = client.models.generate_content(
+           response = client.models.generate_content(
         model=GEMINI_MODEL,
         contents=contents,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             max_output_tokens=max_output_tokens,
+            temperature=0.85,
             thinking_config=types.ThinkingConfig(
                 thinking_level=types.ThinkingLevel.LOW
             ),
         ),
     )
-
     raw_text = (response.text or "").strip()
     if not raw_text:
         raise RuntimeError("Gemini returned an empty response.")
