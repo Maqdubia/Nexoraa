@@ -48,7 +48,14 @@ def gemini_json_response(prompt, audio_part=None, max_output_tokens=1400):
         api_key=GEMINI_API_KEY,
         http_options=types.HttpOptions(
             timeout=60000,
-            retry_options=types.HttpRetryOptions(attempts=1),
+            retry_options=types.HttpRetryOptions(
+                attempts=3,
+                initial_delay=1.0,
+                max_delay=3.0,
+                exp_base=2.0,
+                jitter=1.0,
+                http_status_codes=[503],
+            ),
         ),
     )
 
@@ -68,7 +75,6 @@ def gemini_json_response(prompt, audio_part=None, max_output_tokens=1400):
             ),
         ),
     )
-
     raw_text = (response.text or "").strip()
     if not raw_text:
         raise RuntimeError("Gemini returned an empty response.")
@@ -147,11 +153,9 @@ def generate_question(request):
 
     combined_questions = []
     seen = set()
-
     for item in list(previous_questions) + saved_questions:
         question_text = str(item).strip()
         signature = normalize_question(question_text)
-
         if question_text and signature and signature not in seen:
             seen.add(signature)
             combined_questions.append(question_text[:500])
@@ -168,7 +172,6 @@ def generate_question(request):
         "a comparison or trade-off question",
         "a project-based question",
     ]
-
     selected_style = random.choice(question_styles)
 
     base_prompt = f"""
@@ -201,14 +204,12 @@ Requirements:
         # Retry once if Gemini returns an exact or near-duplicate question.
         for attempt in range(2):
             prompt = base_prompt
-
             if attempt == 1:
                 prompt += """
 The previous generated question was too similar to an earlier question.
 Choose a clearly different topic and a meaningfully different scenario.
 Do not reuse the same concept with different wording.
 """
-
             result = gemini_json_response(prompt, max_output_tokens=500)
             candidate = result.get("question")
 
@@ -217,7 +218,6 @@ Do not reuse the same concept with different wording.
 
             candidate = candidate.strip()
             normalized = normalize_question(candidate)
-
             duplicate = any(
                 normalized == normalize_question(old)
                 or difflib.SequenceMatcher(
@@ -242,7 +242,6 @@ Do not reuse the same concept with different wording.
             )
 
         tip = result.get("tip", "")
-
         return Response({
             "question": question,
             "tip": tip.strip() if isinstance(tip, str) else "",
@@ -251,7 +250,6 @@ Do not reuse the same concept with different wording.
 
     except Exception as error:
         logger.exception("Gemini interview question generation failed.")
-
         return Response(
             {"error": str(error) or "Gemini could not generate a question."},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -319,7 +317,6 @@ def evaluate_answer(request):
             )
 
         audio_bytes = audio_file.read()
-
         if not audio_bytes:
             return Response(
                 {"error": "The voice recording was empty. Please record again."},
@@ -371,7 +368,6 @@ delivery_score, delivery_assessment, delivery_metrics.
 delivery_metrics must contain short observations for:
 pace, clarity, pauses, filler_words, audibility.
 """
-
     else:
         prompt = f"""
 Evaluate this typed mock-interview answer professionally.
@@ -402,14 +398,12 @@ score, strengths, improvements, sample_answer.
             raise ValueError("Gemini returned an invalid answer score.")
 
         score = max(0, min(10, score))
-
         strengths = result.get("strengths", [])
         improvements = result.get("improvements", [])
         sample_answer = str(result.get("sample_answer", ""))
 
         if not isinstance(strengths, list):
             strengths = [str(strengths)]
-
         if not isinstance(improvements, list):
             improvements = [str(improvements)]
 
@@ -420,12 +414,10 @@ score, strengths, improvements, sample_answer.
 
         if audio_present:
             transcript = str(result.get("transcript", "")).strip()
-
             if not transcript:
                 raise ValueError("Gemini could not transcribe the voice answer.")
 
             raw_delivery_score = result.get("delivery_score")
-
             if raw_delivery_score is not None:
                 try:
                     delivery_score = max(
@@ -437,14 +429,11 @@ score, strengths, improvements, sample_answer.
             delivery_assessment = str(
                 result.get("delivery_assessment", "")
             ).strip()
-
             delivery_metrics = result.get("delivery_metrics", {})
-
             if not isinstance(delivery_metrics, dict):
                 delivery_metrics = {}
 
         saved_answer = transcript if audio_present else typed_answer
-
         feedback = (
             "Strengths: "
             + "; ".join(map(str, strengths))
@@ -458,14 +447,12 @@ score, strengths, improvements, sample_answer.
                 if delivery_score is not None
                 else "Not enough audio to assess"
             )
-
             feedback += (
                 "\nSpeaking delivery estimate: "
                 + delivery_label
                 + "\nDelivery notes: "
                 + (delivery_assessment or "No additional delivery notes.")
             )
-
             if delivery_metrics:
                 feedback += "\nDelivery indicators: " + "; ".join(
                     f"{key.replace('_', ' ').title()}: {value}"
@@ -508,23 +495,18 @@ score, strengths, improvements, sample_answer.
 
     except RuntimeError as error:
         logger.exception("Gemini interview evaluation failed.")
-
         return Response(
             {"error": str(error)},
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
-
     except (ValueError, TypeError, KeyError) as error:
         logger.exception("Gemini interview evaluation response was invalid.")
-
         return Response(
             {"error": str(error) or "Could not process the AI evaluation."},
             status=status.HTTP_502_BAD_GATEWAY,
         )
-
     except Exception:
         logger.exception("Interview evaluation failed.")
-
         return Response(
             {"error": "Interview evaluation failed. Please try again."},
             status=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -539,7 +521,6 @@ def interview_history(request):
     ).order_by("-created_at")
 
     serializer = InterviewSerializer(interviews, many=True)
-
     return Response(serializer.data)
 
 
@@ -549,7 +530,6 @@ def start_interview(request):
     interview_type = str(
         request.data.get("interview_type", "Python")
     ).strip()
-
     total_questions = request.data.get("total_questions", 5)
     allowed_types = ["Python", "React", "SQL", "HR"]
 
