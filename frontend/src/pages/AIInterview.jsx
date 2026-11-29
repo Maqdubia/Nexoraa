@@ -65,16 +65,57 @@ function AIInterview() {
     const recordingTimerRef = useRef(null);
     const audioPreviewUrlRef = useRef("");
 
-    async function apiRequest(endpoint, body) {
-        const token =
-            localStorage.getItem("access_token") ||
-            localStorage.getItem("access");
+   
+async function apiRequest(endpoint, body) {
+    const isMultipart = body instanceof FormData;
 
-        if (!token) {
-            throw new Error("Your login session has expired. Please log in again.");
+    const clearStoredTokens = () => {
+        localStorage.removeItem("access_token");
+        localStorage.removeItem("refresh_token");
+        localStorage.removeItem("access");
+        localStorage.removeItem("refresh");
+    };
+
+    const readJson = async (response) =>
+        response.json().catch(() => ({}));
+
+    const refreshAccessToken = async () => {
+        const refreshToken =
+            localStorage.getItem("refresh_token") ||
+            localStorage.getItem("refresh");
+
+        if (!refreshToken) {
+            clearStoredTokens();
+            throw new Error(
+                "Your login session has expired. Please log in again."
+            );
         }
 
-        const isMultipart = body instanceof FormData;
+        const refreshResponse = await fetch("/api/auth/refresh/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh: refreshToken }),
+        });
+
+        const refreshData = await readJson(refreshResponse);
+
+        if (!refreshResponse.ok || !refreshData.access) {
+            clearStoredTokens();
+            throw new Error(
+                "Your login session could not be refreshed. Please log in again."
+            );
+        }
+
+        localStorage.setItem("access_token", refreshData.access);
+
+        if (refreshData.refresh) {
+            localStorage.setItem("refresh_token", refreshData.refresh);
+        }
+
+        return refreshData.access;
+    };
+
+    const sendRequest = (token) => {
         const headers = {
             Authorization: `Bearer ${token}`,
         };
@@ -83,24 +124,49 @@ function AIInterview() {
             headers["Content-Type"] = "application/json";
         }
 
-        const response = await fetch(`${API_BASE}/${endpoint}`, {
+        return fetch(`${API_BASE}/${endpoint}`, {
             method: "POST",
             headers,
             body: isMultipart ? body : JSON.stringify(body),
         });
+    };
 
-        const data = await response.json().catch(() => ({}));
+    let token =
+        localStorage.getItem("access_token") ||
+        localStorage.getItem("access");
 
-        if (!response.ok) {
+    if (!token) {
+        token = await refreshAccessToken();
+    }
+
+    let response = await sendRequest(token);
+    let data = await readJson(response);
+
+    // Refresh expired or invalid access tokens, then retry once.
+    if (response.status === 401) {
+        token = await refreshAccessToken();
+        response = await sendRequest(token);
+        data = await readJson(response);
+
+        if (response.status === 401) {
+            clearStoredTokens();
             throw new Error(
-                data.error ||
-                data.detail ||
-                `Request failed with status ${response.status}.`
+                "Your login session is invalid. Please log in again."
             );
         }
-
-        return data;
     }
+
+    if (!response.ok) {
+        throw new Error(
+            data.error ||
+            data.detail ||
+            `Request failed with status ${response.status}.`
+        );
+    }
+
+    return data;
+}
+
 
     function getDatabaseInterviewType() {
         if (interviewType === "Technical") return "Python";
@@ -437,7 +503,7 @@ function AIInterview() {
                 <div className="interview-note" role="alert">
                     <strong>Something went wrong</strong>
                     <p>{error}</p>
-                    <p>Check that GEMINI_API_KEY is configured in Render and try again.</p>
+                  
                 </div>
             )}
 
