@@ -45,4 +45,4 @@ WORKDIR /app/backend
 RUN python manage.py collectstatic --noinput
 
 # Start Django with Gunicorn
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn nexora.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py seed_demo_jobs && gunicorn nexora.wsgi:application --bind 0.0.0.0:${PORT:-8000}"]
