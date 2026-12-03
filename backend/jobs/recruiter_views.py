@@ -1,4 +1,5 @@
 
+import logging
 import secrets
 
 from datetime import timedelta
@@ -20,6 +21,7 @@ from rest_framework.serializers import (
 )
 
 from .models import Job, JobApplication, ApplicationStatusHistory
+from users.views import send_brevo_email
 from .permissions import IsHR, IsAdminUser
 from .scoring import (
     ats_score,
@@ -34,6 +36,8 @@ from .serializers import JobSerializer
 VALID_STATUSES = [
     choice[0] for choice in JobApplication.STATUS_CHOICES
 ]
+
+logger = logging.getLogger(__name__)
 
 
 # ========================================
@@ -366,6 +370,84 @@ def _status_history(application):
     ]
 
 
+
+
+def _deliver_application_status_email(
+    to_email, to_name, job_title, company, new_status
+):
+    if new_status == "Selected":
+        subject = f"Congratulations! You've been selected - {job_title}"
+        message = (
+            f"Hello {to_name},\n\n"
+            f"Congratulations! We are pleased to inform you that you have "
+            f"been selected for the {job_title} position at {company}.\n\n"
+            "The recruiting team will contact you regarding the next steps.\n\n"
+            "Thank you for using Nexora.\n"
+            "Team Nexora"
+        )
+    elif new_status == "Rejected":
+        subject = f"Application update - {job_title}"
+        message = (
+            f"Hello {to_name},\n\n"
+            f"Thank you for applying for the {job_title} position at {company}.\n\n"
+            "After reviewing your application, the recruiting team has "
+            "decided not to move forward with your application at this time.\n\n"
+            "We appreciate your interest and encourage you to explore "
+            "other opportunities on Nexora.\n\n"
+            "We wish you the very best.\n"
+            "Team Nexora"
+        )
+    else:
+        return
+
+    try:
+        send_brevo_email(
+            to_email=to_email,
+            to_name=to_name,
+            subject=subject,
+            text_content=message,
+        )
+        logger.info(
+            "Application status email accepted for status %s.",
+            new_status,
+        )
+    except Exception:
+        logger.exception(
+            "Could not send application status email for status %s.",
+            new_status,
+        )
+
+
+def _queue_application_status_email(application, new_status):
+    # Shortlisted and Applied statuses deliberately do not send emails.
+    if new_status not in ("Selected", "Rejected"):
+        return
+
+    candidate = application.user
+    email = (candidate.email or "").strip()
+
+    if not email:
+        logger.warning(
+            "Application %s has no candidate email address.",
+            application.pk,
+        )
+        return
+
+    name = _display_name(candidate)
+    job_title = application.job.title
+    company = application.job.company
+
+    # Send only after the application status transaction commits.
+    transaction.on_commit(
+        lambda: _deliver_application_status_email(
+            to_email=email,
+            to_name=name,
+            job_title=job_title,
+            company=company,
+            new_status=new_status,
+        )
+    )
+
 # ========================================
 # RECRUITER APPLICATION LIST
 # ========================================
@@ -509,6 +591,7 @@ class RecruiterApplicationDetailView(APIView):
                     changed_by=request.user,
                     note=note.strip(),
                 )
+                _queue_application_status_email(application, new_status)
 
         return Response(_candidate_summary(application))
 
@@ -590,6 +673,7 @@ class RecruiterBulkStatusView(APIView):
                     changed_by=request.user,
                     note=note.strip(),
                 )
+                _queue_application_status_email(application, new_status)
 
                 updated += 1
 
