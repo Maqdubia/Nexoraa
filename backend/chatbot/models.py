@@ -1,3 +1,4 @@
+
 import uuid
 
 from django.conf import settings
@@ -75,6 +76,99 @@ class SupportTicket(models.Model):
         verbose_name_plural = "Support Tickets"
 
 
+class ChatConversation(models.Model):
+
+    STATUS_CHOICES = [
+        ("open", "Open"),
+        ("in_progress", "In Progress"),
+        ("resolved", "Resolved"),
+        ("closed", "Closed"),
+    ]
+
+    id = models.UUIDField(
+        primary_key=True,
+        default=uuid.uuid4,
+        editable=False,
+    )
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="chatbot_conversations",
+    )
+
+    customer_name = models.CharField(max_length=150, blank=True)
+    email = models.EmailField(blank=True)
+
+    category = models.CharField(
+        max_length=30,
+        choices=SupportTicket.CATEGORY_CHOICES,
+        blank=True,
+        default="",
+    )
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default="open",
+        db_index=True,
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name = "Chatbot Conversation"
+        verbose_name_plural = "Chatbot Conversations"
+
+    def __str__(self):
+        return (
+            self.customer_name
+            or self.email
+            or f"Guest · {str(self.id)[:8]}"
+        )
+
+
+class ChatMessage(models.Model):
+
+    SENDER_CHOICES = [
+        ("user", "User"),
+        ("assistant", "Nexora AI"),
+        ("system", "System"),
+    ]
+
+    conversation = models.ForeignKey(
+        ChatConversation,
+        on_delete=models.CASCADE,
+        related_name="messages",
+    )
+
+    sender = models.CharField(
+        max_length=20,
+        choices=SENDER_CHOICES,
+    )
+
+    content = models.TextField()
+
+    message_type = models.CharField(
+        max_length=30,
+        default="text",
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        verbose_name = "Chatbot Message"
+        verbose_name_plural = "Chatbot Messages"
+
+    def __str__(self):
+        return f"{self.get_sender_display()} · {self.conversation_id}"
+
+
 class ChatbotFeedback(models.Model):
 
     RATING_CHOICES = [
@@ -121,6 +215,22 @@ class ChatbotFeedback(models.Model):
         null=True,
         blank=True,
         related_name="chatbot_feedback_entries",
+    )
+
+    conversation = models.ForeignKey(
+        ChatConversation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="feedback",
+    )
+
+    message = models.ForeignKey(
+        ChatMessage,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="feedback",
     )
 
     created_at = models.DateTimeField(auto_now_add=True)

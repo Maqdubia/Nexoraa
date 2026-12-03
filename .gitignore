@@ -17,3 +17,7 @@ frontend/dist/
 # Django
 backend/staticfiles/
 backend/media/
+
+# Local environment secrets
+.env
+**/.env

@@ -406,3 +406,42 @@ body.sidebar-drawer-open {
 transition: none;
 }
 }
+
+
+/* Saved profile photo shortcut */
+.sidebar-profile-mini {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    margin: 0 1px 10px;
+    padding: 9px;
+    border: 1px solid var(--nx-border);
+    border-radius: 10px;
+    color: var(--nx-forest);
+    text-decoration: none;
+    background: #fff;
+}
+.sidebar-profile-mini > img,
+.sidebar-profile-mini-avatar {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+.sidebar-profile-mini-avatar {
+    display: grid;
+    place-items: center;
+    background: var(--nx-olive);
+    color: #fff;
+    font-weight: 700;
+}
+.sidebar-profile-mini-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.sidebar-profile-mini-copy strong,
+.sidebar-profile-mini-copy small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar-profile-mini-copy strong { font-size: 12px; }
+.sidebar-profile-mini-copy small { color: var(--nx-muted); font-size: 10px; }
+.sidebar-profile-mini:hover { background: #edf0e8; }
+.sidebar.sidebar-collapsed .sidebar-profile-mini { justify-content: center; padding: 7px 3px; }
+.sidebar.sidebar-collapsed .sidebar-profile-mini-copy { display: none; }

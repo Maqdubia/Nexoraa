@@ -121,31 +121,35 @@ TEMPLATES = [
 ]
 
 
-# =========================================================
-# DATABASE - MYSQL (ENZONIC)
-# =========================================================
-
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.mysql",
-        "NAME": os.getenv("DB_NAME", "main"),
-        "USER": os.getenv("DB_USER", ""),
-        "PASSWORD": os.getenv("DB_PASSWORD", ""),
-        "HOST": os.getenv("DB_HOST", ""),
-        "PORT": os.getenv("DB_PORT", "3306"),
-        "CONN_MAX_AGE": 0,
-        "OPTIONS": {
-            "charset": "utf8mb4",
-            "connect_timeout": 10,
-            "ssl": {
-                "ca": "/etc/ssl/certs/ca-certificates.crt"
-            },
-            "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
-        },
+# Local development: use SQLite when explicitly enabled.
+# Production: retain the existing MySQL configuration.
+if os.getenv("DJANGO_USE_SQLITE", "false").strip().lower() in ("1", "true", "yes"):
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": BASE_DIR / "db.sqlite3",
+        }
     }
-}
-
-
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.mysql",
+            "NAME": os.getenv("DB_NAME", "main"),
+            "USER": os.getenv("DB_USER", ""),
+            "PASSWORD": os.getenv("DB_PASSWORD", ""),
+            "HOST": os.getenv("DB_HOST", ""),
+            "PORT": os.getenv("DB_PORT", "3306"),
+            "CONN_MAX_AGE": 0,
+            "OPTIONS": {
+                "charset": "utf8mb4",
+                "connect_timeout": 10,
+                "ssl": {
+                    "ca": "/etc/ssl/certs/ca-certificates.crt"
+                },
+                "init_command": "SET sql_mode='STRICT_TRANS_TABLES'",
+            },
+        }
+    }
 # =========================================================
 # PASSWORD VALIDATION
 # =========================================================
@@ -313,3 +317,12 @@ LOGGING = {
         },
     },
 }
+
+
+# LOCAL PROFILE IMAGE STORAGE FOR SQLITE DEVELOPMENT
+# Production continues using Cloudinary.
+if os.getenv("DJANGO_USE_SQLITE", "").strip().lower() in {"1", "true", "yes"}:
+    STORAGES["default"] = {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    }
+    MEDIA_ROOT = BASE_DIR / "media"

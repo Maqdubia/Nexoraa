@@ -1,6 +1,12 @@
+
 from rest_framework import serializers
 
-from .models import SupportTicket, ChatbotFeedback
+from .models import (
+    SupportTicket,
+    ChatbotFeedback,
+    ChatConversation,
+    ChatMessage,
+)
 from .catalog import SUPPORT_CATEGORIES
 
 
@@ -79,17 +85,29 @@ class SupportTicketSerializer(serializers.ModelSerializer):
 
 class ChatbotFeedbackSerializer(serializers.ModelSerializer):
 
+    conversation = serializers.PrimaryKeyRelatedField(
+        queryset=ChatConversation.objects.all()
+    )
+
+    message = serializers.PrimaryKeyRelatedField(
+        queryset=ChatMessage.objects.all()
+    )
+
     class Meta:
         model = ChatbotFeedback
         fields = [
             "rating",
             "reason",
             "category",
+            "conversation",
+            "message",
         ]
 
     def validate(self, attrs):
         rating = attrs.get("rating")
         reason = attrs.get("reason")
+        conversation = attrs.get("conversation")
+        message = attrs.get("message")
 
         if rating == "positive":
             allowed_reasons = dict(ChatbotFeedback.POSITIVE_REASONS)
@@ -100,7 +118,25 @@ class ChatbotFeedbackSerializer(serializers.ModelSerializer):
 
         if reason not in allowed_reasons:
             raise serializers.ValidationError({
-                "reason": "Please choose a feedback reason that matches your rating."
+                "reason": (
+                    "Please choose a feedback reason "
+                    "that matches your rating."
+                )
+            })
+
+        if message.conversation_id != conversation.id:
+            raise serializers.ValidationError({
+                "message": "This response does not belong to this conversation."
+            })
+
+        if message.sender != "assistant":
+            raise serializers.ValidationError({
+                "message": "Feedback can only be submitted for an AI response."
+            })
+
+        if ChatbotFeedback.objects.filter(message=message).exists():
+            raise serializers.ValidationError({
+                "message": "Feedback has already been submitted for this response."
             })
 
         return attrs

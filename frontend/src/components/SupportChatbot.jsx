@@ -1,9 +1,11 @@
 
 import { useState, useEffect, useRef } from "react";
-import axios from "axios";
+import {
+    sendChatbotMessage,
+    submitChatbotFeedback,
+    createChatbotTicket,
+} from "../services/api";
 import "./SupportChatbot.css";
-
-const API_URL = "/api/chatbot/";
 const feedbackReasons = {
     positive: [
         { value: "helpful", label: "Helpful" },
@@ -109,9 +111,20 @@ const categories = [
 
 function SupportChatbot() {
     const messagesEndRef = useRef(null);
-
     const [isOpen, setIsOpen] = useState(false);
 
+    // Keep the login-page support menu focused on sign-in and verification issues.
+    // All other pages retain the complete support category list.
+    const isLoginPage =
+        typeof window !== "undefined" &&
+        window.location.pathname.replace(/\/+$/, "") === "/login";
+    const visibleCategories = isLoginPage
+        ? categories.filter((category) =>
+              ["account", "verification"].includes(category.id)
+          )
+        : categories;
+
+    const [conversationId, setConversationId] = useState(null);
     const [messages, setMessages] = useState([
         {
             sender: "bot",
@@ -268,8 +281,8 @@ const handleSpeakMessage = (text, index) => {
     const voices = window.speechSynthesis.getVoices();
 
     const englishVoice =
-        voices.find((voice) => /^en-IN$/i.test(voice.lang)) ||
         voices.find((voice) => /^en-GB$/i.test(voice.lang)) ||
+        voices.find((voice) => /^en-IN$/i.test(voice.lang)) ||
         voices.find((voice) => /^en-US$/i.test(voice.lang)) ||
         voices.find((voice) => /^en/i.test(voice.lang));
 
@@ -277,7 +290,7 @@ const handleSpeakMessage = (text, index) => {
         utterance.voice = englishVoice;
         utterance.lang = englishVoice.lang;
     } else {
-        utterance.lang = "en-IN";
+        utterance.lang = "en-GB";
     }
 
     utterance.rate = 1;
@@ -327,18 +340,32 @@ const handleFeedbackRating = (index, rating) => {
 const submitFeedback = async (index) => {
     const rating = feedbackRatings[index];
     const reason = feedbackReasonsByMessage[index];
+    const targetMessage = messages[index];
+
+    const activeConversationId =
+        targetMessage?.conversationId || conversationId;
 
     if (!rating || !reason || feedbackSubmittingFor !== null) {
+        return;
+    }
+
+    if (!targetMessage?.messageId || !activeConversationId) {
+        setFeedbackErrors((previous) => ({
+            ...previous,
+            [index]: "This response could not be identified. Please try again.",
+        }));
         return;
     }
 
     setFeedbackSubmittingFor(index);
 
     try {
-        await axios.post(`${API_URL}feedback/`, {
+        await submitChatbotFeedback({
             rating,
             reason,
             category: selectedCategory?.id || "other",
+            conversation: activeConversationId,
+            message: targetMessage.messageId,
         });
 
         setFeedbackSubmittedFor((previous) => ({
@@ -348,6 +375,8 @@ const submitFeedback = async (index) => {
 
         setFeedbackOpenFor(null);
     } catch (error) {
+        console.error("Chatbot feedback failed:", error);
+
         setFeedbackErrors((previous) => ({
             ...previous,
             [index]: "Feedback could not be sent. Please try again.",
@@ -356,6 +385,7 @@ const submitFeedback = async (index) => {
         setFeedbackSubmittingFor(null);
     }
 };
+
 useEffect(() => {
     if (!isOpen && recognitionRef.current) {
         recognitionRef.current.abort();
@@ -425,25 +455,30 @@ useEffect(() => {
         );
 
         try {
-            const response = await axios.post(
-                `${API_URL}chat/`,
-                {
-                    message: `Nexora support category: ${
-                        selectedCategory?.name || "General"
-                    }.
-Selected issue: ${message}`,
-                }
-            );
+            const prompt = `Nexora support category: ${
+                selectedCategory?.name || "General"
+            }.
+Selected issue: ${message}`;
 
-            setMessages((prev) => [
-                ...prev.filter(
-                    (item) => item.type !== "loading"
-                ),
+            const response = await sendChatbotMessage({
+                message: prompt,
+                display_message: message,
+                conversation_id: conversationId || undefined,
+                category: selectedCategory?.id || "other",
+            });
+
+            const newConversationId = response.conversation_id;
+            setConversationId(newConversationId);
+
+            setMessages((previous) => [
+                ...previous.filter((item) => item.type !== "loading"),
                 {
-    sender: "bot",
-   text: String(response.data.reply || "").replace(/\*\*/g, ""),
-    type: "ai-reply",
-},
+                    sender: "bot",
+                    text: String(response.reply || "").replace(/\*\*/g, ""),
+                    type: "ai-reply",
+                    messageId: response.assistant_message_id,
+                    conversationId: newConversationId,
+                },
                 {
                     sender: "bot",
                     text: "Did this resolve your issue?",
@@ -451,10 +486,15 @@ Selected issue: ${message}`,
                 },
             ]);
         } catch (error) {
-            setMessages((prev) => [
-                ...prev.filter(
-                    (item) => item.type !== "loading"
-                ),
+            console.error("Nexora chatbot request failed:", error);
+
+            const failedConversationId = error.response?.data?.conversation_id;
+            if (failedConversationId) {
+                setConversationId(failedConversationId);
+            }
+
+            setMessages((previous) => [
+                ...previous.filter((item) => item.type !== "loading"),
                 {
                     sender: "bot",
                     text: "I'm unable to connect right now. You can try again or create a support ticket.",
@@ -525,20 +565,17 @@ Selected issue: ${message}`,
         setLoading(true);
 
         try {
-            const response = await axios.post(
-                `${API_URL}tickets/`,
-                {
-                    customer_name: customerName,
-                    email,
-                    category: selectedCategory?.id || "other",
-                    issue: issue || "Other issue not listed",
-                    description,
-                }
-            );
+            const response = await createChatbotTicket({
+                customer_name: customerName,
+                email,
+                category: selectedCategory?.id || "other",
+                issue: issue || "Other issue not listed",
+                description,
+            });
 
             addMessage(
                 "bot",
-                `Your support ticket has been created successfully. Reference ID: ${response.data.reference_id}`
+                `Your support ticket has been created successfully. Reference ID: ${response.reference_id}`
             );
 
             setTicketMode(false);
@@ -569,6 +606,7 @@ Selected issue: ${message}`,
     };
 
     const resetChat = () => {
+        setConversationId(null);
         setMessages([
             {
                 sender: "bot",
@@ -867,7 +905,7 @@ setFeedbackErrors({});
     )}
                                 {message.type === "welcome" && (
                                     <div className="support-options">
-                                        {categories.map((category) => (
+                                        {visibleCategories.map((category) => (
                                             <button
                                                 key={category.id}
                                                 onClick={() =>

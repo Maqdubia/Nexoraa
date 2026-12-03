@@ -4,9 +4,12 @@ import {
     getAdminUsers,
     deleteAdminUser,
     getAdminPayments,
+    getAdminAnalytics,
+    exportAdminReport,
 } from "../services/api";
 import NexoraBrand from "../components/NexoraBrand";
-
+import AdminAnalytics from "./AdminAnalytics";
+import AdminReportingPanel from "./AdminReportingPanel";
 function formatAmount(amountPaise, currency = "INR") {
     const amount = Number(amountPaise || 0) / 100;
 
@@ -61,7 +64,9 @@ function AdminDashboard() {
     });
     const [paymentLoading, setPaymentLoading] = useState(true);
     const [paymentError, setPaymentError] = useState("");
-
+    const [analytics, setAnalytics] = useState(null);
+    const [analyticsLoading, setAnalyticsLoading] = useState(true);
+    const [exportLoading, setExportLoading] = useState("");
     const loadUsers = async () => {
         try {
             setLoading(true);
@@ -100,9 +105,25 @@ function AdminDashboard() {
         }
     };
 
+    const loadAnalytics = async () => {
+        try {
+            setAnalyticsLoading(true);
+            const data = await getAdminAnalytics();
+            setAnalytics(data);
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ||
+                "Unable to load platform analytics. Please refresh and try again."
+            );
+        } finally {
+            setAnalyticsLoading(false);
+        }
+    };
+
     useEffect(() => {
         loadUsers();
         loadPayments();
+        loadAnalytics();
     }, []);
 
     const filteredUsers = useMemo(() => {
@@ -174,7 +195,7 @@ function AdminDashboard() {
                 previous.filter((item) => item.customer?.id !== user.id)
             );
             setSuccess(`${user.email} was permanently deleted.`);
-            await loadPayments();
+            await Promise.all([loadPayments(), loadAnalytics()]);
         } catch (err) {
             setError(
                 err.response?.data?.detail ||
@@ -182,6 +203,36 @@ function AdminDashboard() {
             );
         } finally {
             setDeletingId(null);
+        }
+    };
+
+    const handleExport = async (format) => {
+        const selectedFormat = format === "pdf" ? "pdf" : "xlsx";
+
+        try {
+            setExportLoading(selectedFormat);
+            setError("");
+
+            const blob = await exportAdminReport(selectedFormat);
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement("a");
+
+            link.href = downloadUrl;
+            link.download = selectedFormat === "pdf"
+                ? "nexora-admin-report.pdf"
+                : "nexora-admin-report.xlsx";
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(downloadUrl);
+        } catch (err) {
+            setError(
+                err.response?.data?.detail ||
+                "Report export failed. Please try again."
+            );
+        } finally {
+            setExportLoading("");
         }
     };
 
@@ -193,11 +244,6 @@ function AdminDashboard() {
         navigate("/login", { replace: true });
     };
 
-    const stats = {
-        total: users.length,
-        recruiters: users.filter((user) => user.role === "recruiter").length,
-        students: users.filter((user) => user.role === "student").length,
-    };
 
     const styles = {
         page: {
@@ -348,27 +394,19 @@ function AdminDashboard() {
                     </div>
                 )}
 
-                <section
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
-                        gap: "16px",
-                        margin: "28px 0",
-                    }}
-                >
-                    {[
-                        ["Total accounts", stats.total],
-                        ["Students", stats.students],
-                        ["Recruiters", stats.recruiters],
-                    ].map(([label, value]) => (
-                        <div key={label} style={styles.card}>
-                            <p style={styles.muted}>{label}</p>
-                            <h2 style={{ fontSize: "30px", margin: "8px 0 0" }}>
-                                {loading ? "—" : value}
-                            </h2>
-                        </div>
-                    ))}
-                </section>
+                <AdminAnalytics
+                    users={users}
+                    paymentSummary={paymentSummary}
+                    loading={loading}
+                    paymentLoading={paymentLoading}
+                />
+
+                <AdminReportingPanel
+                    analytics={analytics}
+                    loading={analyticsLoading}
+                    exportLoading={exportLoading}
+                    onExport={handleExport}
+                />
 
                 <section style={styles.card}>
                     <div

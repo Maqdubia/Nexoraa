@@ -1,6 +1,7 @@
 
 import NexoraBrand from "./NexoraBrand";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { getProfile } from "../services/api";
 import { NavLink, useNavigate } from "react-router-dom";
 import "./Sidebar.css";
 
@@ -41,7 +42,6 @@ function LineIcon({ name, className = "" }) {
 
 const navigation = [
     { to: "/dashboard", label: "Dashboard", icon: "dashboard" },
-    { to: "/profile", label: "Profile", icon: "profile" },
     { to: "/education", label: "Education", icon: "education" },
     { to: "/skills", label: "Skills", icon: "skills" },
     { to: "/experience", label: "Experience", icon: "experience" },
@@ -51,6 +51,7 @@ const navigation = [
     { to: "/my-applications", label: "My Applications", icon: "applications" },
     { to: "/ai-interview", label: "AI Interview", icon: "interview" },
     { to: "/interview-history", label: "Interview History", icon: "history" },
+    { to: "/activity-history", label: "Activity History", icon: "history" },
     { to: "/billing", label: "Plans & Billing", icon: "billing" },
 ];
 
@@ -62,6 +63,15 @@ function Sidebar({
     onToggleCollapse = () => {},
 }) {
     const navigate = useNavigate();
+    const [sidebarProfile, setSidebarProfile] = useState(null);
+
+    useEffect(() => {
+        let active = true;
+        getProfile()
+            .then((data) => { if (active) setSidebarProfile(data); })
+            .catch(() => {});
+        return () => { active = false; };
+    }, []);
 
     useEffect(() => {
         const handleEscape = (event) => {
@@ -202,6 +212,20 @@ function Sidebar({
                         </NavLink>
                     ))}
                 </nav>
+
+                <NavLink to="/profile" className="sidebar-profile-mini" onClick={onClose} title="My profile">
+                    {sidebarProfile?.profile_picture ? (
+                        <img src={sidebarProfile.profile_picture} alt="" />
+                    ) : (
+                        <span className="sidebar-profile-mini-avatar">
+                            {(sidebarProfile?.full_name || "N").trim().charAt(0).toUpperCase() || "N"}
+                        </span>
+                    )}
+                    <span className="sidebar-profile-mini-copy">
+                        <strong>{sidebarProfile?.full_name || "My Profile"}</strong>
+                        <small>View profile</small>
+                    </span>
+                </NavLink>
 
                 <div className="sidebar-bottom">
                     <button

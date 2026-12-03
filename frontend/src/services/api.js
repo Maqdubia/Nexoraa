@@ -23,9 +23,17 @@ const INTERVIEW_API = axios.create({
     baseURL: "/api/interviews/",
     headers: { "Content-Type": "application/json" },
 });
-
-const API_INSTANCES = [API, RESUME_API, JOBS_API, INTERVIEW_API];
-
+const CHATBOT_API = axios.create({
+    baseURL: "/api/chatbot/",
+    headers: { "Content-Type": "application/json" },
+});
+const API_INSTANCES = [
+    API,
+    RESUME_API,
+    JOBS_API,
+    INTERVIEW_API,
+    CHATBOT_API,
+];
 
 // =====================================================
 // JWT TOKEN REFRESH
@@ -241,7 +249,17 @@ export const getProfile = async () => {
 };
 
 export const updateProfile = async (profileData) => {
-    const response = await API.put("profile/", profileData);
+    const isMultipart =
+        typeof FormData !== "undefined" && profileData instanceof FormData;
+
+    const response = await API.put(
+        "profile/",
+        profileData,
+        isMultipart
+            ? { headers: { "Content-Type": "multipart/form-data" } }
+            : undefined
+    );
+
     return response.data;
 };
 
@@ -461,5 +479,65 @@ export const deleteAdminUser = async (userId) => {
 };
 export const getAdminPayments = async () => {
     const response = await API.get("admin/payments/");
+    return response.data;
+};
+// =====================================================
+// ADMIN ANALYTICS & REPORT EXPORTS
+// =====================================================
+
+export const getAdminAnalytics = async () => {
+    const response = await API.get("admin/analytics/");
+    return response.data;
+};
+
+export const exportAdminReport = async (format = "xlsx") => {
+    const response = await API.get("admin/export/", {
+        params: { file_format: format },
+        responseType: "blob",
+    });
+    return response.data;
+};
+// =====================================================
+// CHATBOT CONVERSATIONS AND FEEDBACK
+// =====================================================
+
+export const sendChatbotMessage = async (payload) => {
+    const response = await CHATBOT_API.post("chat/", payload);
+    return response.data;
+};
+
+export const createChatbotConversation = async (payload = {}) => {
+    const response = await CHATBOT_API.post("conversations/", payload);
+    return response.data;
+};
+
+export const saveChatbotMessage = async (conversationId, payload) => {
+    const response = await CHATBOT_API.post(
+        `conversations/${conversationId}/messages/`,
+        payload
+    );
+    return response.data;
+};
+
+export const submitChatbotFeedback = async (payload) => {
+    const response = await CHATBOT_API.post("feedback/", payload);
+    return response.data;
+};
+
+export const createChatbotTicket = async (payload) => {
+    const response = await CHATBOT_API.post("tickets/", payload);
+    return response.data;
+};
+
+// Activity history (student and recruiter workspaces)
+export const getActivityHistory = async () => {
+    const response = await API.get("activity/");
+    return response.data;
+};
+
+
+// Delete the currently authenticated account.
+export const deleteMyAccount = async () => {
+    const response = await API.delete("account/delete/");
     return response.data;
 };

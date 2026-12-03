@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import { getCurrentUser } from "../services/recruiterApi";
+import { getProfile } from "../services/api";
 import NexoraBrand from "./NexoraBrand";
 import "./HRLayout.css";
 
@@ -31,6 +32,12 @@ const Icon = ({ name }) => {
             <>
                 <circle cx="10.5" cy="10.5" r="6.5" />
                 <path d="m15.5 15.5 5 5M7.5 10.5h6M10.5 7.5v6" />
+            </>
+        ),
+        history: (
+            <>
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+                <path d="M3 3v5h5M12 7v5l3 2" />
             </>
         ),
         billing: (
@@ -77,6 +84,7 @@ const initials = (name = "") =>
 function HRLayout({ title, subtitle, actions, children }) {
     const navigate = useNavigate();
     const [user, setUser] = useState(null);
+    const [profilePicture, setProfilePicture] = useState("");
     const [menuOpen, setMenuOpen] = useState(false);
 
     useEffect(() => {
@@ -91,6 +99,14 @@ function HRLayout({ title, subtitle, actions, children }) {
         return () => {
             active = false;
         };
+    }, []);
+
+    useEffect(() => {
+        let active = true;
+        getProfile()
+            .then((data) => { if (active) setProfilePicture(data.profile_picture || ""); })
+            .catch(() => {});
+        return () => { active = false; };
     }, []);
 
     const logout = () => {
@@ -129,6 +145,9 @@ function HRLayout({ title, subtitle, actions, children }) {
                     <NavLink to="/hr/screening" className={linkClass}>
                         <Icon name="screening" /> Resume Screening
                     </NavLink>
+                    <NavLink to="/hr/activity" className={linkClass}>
+                        <Icon name="history" /> Activity History
+                    </NavLink>
 
                     <NavLink to="/billing" className={linkClass}>
                         <Icon name="billing" /> Plans & Billing
@@ -138,7 +157,11 @@ function HRLayout({ title, subtitle, actions, children }) {
                 <div className="hr-sidebar-bottom">
                     <div className="hr-user">
                         <span className="hr-avatar">
-                            {initials(user?.name || user?.username)}
+                            {profilePicture ? (
+                                <img src={profilePicture} alt="" />
+                            ) : (
+                                initials(user?.name || user?.username)
+                            )}
                         </span>
                         <span>
                             <strong>{user?.name || "Recruiter"}</strong>

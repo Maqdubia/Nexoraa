@@ -39,6 +39,7 @@ import SkillGap from "./pages/SkillGap";
 import MyApplications from "./pages/MyApplications";
 import AIInterview from "./pages/AIInterview";
 import InterviewHistory from "./pages/InterviewHistory";
+import ActivityHistory from "./pages/ActivityHistory";
 
 import ProtectedRoute from "./components/ProtectedRoute";
 import Sidebar from "./components/Sidebar";
@@ -105,6 +106,7 @@ function App() {
                 <Route path="/my-applications" element={<ProtectedRoute><ProtectedPage><MyApplications /></ProtectedPage></ProtectedRoute>} />
                 <Route path="/ai-interview" element={<ProtectedRoute><ProtectedPage><AIInterview /></ProtectedPage></ProtectedRoute>} />
                 <Route path="/interview-history" element={<ProtectedRoute><ProtectedPage><InterviewHistory /></ProtectedPage></ProtectedRoute>} />
+                <Route path="/activity-history" element={<ProtectedRoute><ProtectedPage><ActivityHistory /></ProtectedPage></ProtectedRoute>} />
 
                 {/* Billing - student and recruiter */}
                 <Route
@@ -170,6 +172,14 @@ function App() {
                     }
                 />
 
+                <Route
+                    path="/hr/activity"
+                    element={
+                        <RoleRoute allow={["recruiter"]}>
+                            <ActivityHistory />
+                        </RoleRoute>
+                    }
+                />
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
 

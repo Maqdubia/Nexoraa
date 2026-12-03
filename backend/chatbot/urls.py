@@ -1,3 +1,4 @@
+
 from django.urls import path
 
 from .views import (
@@ -5,6 +6,8 @@ from .views import (
     SupportTicketCreateView,
     ChatbotMessageView,
     ChatbotFeedbackCreateView,
+    ChatConversationCreateView,
+    ChatConversationMessageView,
 )
 
 urlpatterns = [
@@ -12,6 +15,16 @@ urlpatterns = [
         "categories/",
         SupportCategoriesView.as_view(),
         name="support-categories",
+    ),
+    path(
+        "conversations/",
+        ChatConversationCreateView.as_view(),
+        name="chatbot-conversation-create",
+    ),
+    path(
+        "conversations/<uuid:conversation_id>/messages/",
+        ChatConversationMessageView.as_view(),
+        name="chatbot-conversation-message",
     ),
     path(
         "chat/",
