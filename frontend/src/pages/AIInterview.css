@@ -947,9 +947,3 @@
 .interview-history-link:hover {
     background: #EEF1E9;
 }
-
-@media (max-width: 600px) {
-    .interview-history-link {
-        width: 100%;
-    }
-}
