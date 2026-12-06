@@ -374,3 +374,76 @@
         padding: 22px;
     }
 }
+/* Profile completion indicator */
+
+.profile-completion-card {
+    margin: 0 0 22px;
+    padding: 22px;
+    background: #FFFFFF;
+    border: 1px solid #E1E4DA;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(28, 36, 24, 0.04);
+}
+
+.profile-completion-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.profile-completion-header h3 {
+    margin: 0 0 6px;
+    color: #1C2418;
+    font-size: 18px;
+}
+
+.profile-completion-header p,
+.profile-completion-count {
+    margin: 0;
+    color: #687060;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.profile-completion-header strong {
+    color: #3A4726;
+    font-size: 25px;
+}
+
+.profile-completion-track {
+    height: 10px;
+    margin: 16px 0 10px;
+    overflow: hidden;
+    background: #E9EDE2;
+    border-radius: 20px;
+}
+
+.profile-completion-fill {
+    height: 100%;
+    background: #7F8D63;
+    border-radius: 20px;
+    transition: width 0.3s ease;
+}
+
+.profile-completion-missing,
+.profile-completion-success {
+    margin: 10px 0 0;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.profile-completion-missing {
+    color: #687060;
+}
+
+.profile-completion-success {
+    color: #356747;
+    font-weight: 600;
+}
+
+@media (max-width: 600px) {
+    .profile-completion-card {
+        padding: 17px;
+    }
+}

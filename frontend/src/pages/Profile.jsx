@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { getProfile, updateProfile, deleteMyAccount } from "../services/api";
+import {
+    getProfile,
+    updateProfile,
+    deleteMyAccount,
+    getEducation,
+    getSkills,
+    getExperience,
+    getResumes,
+} from "../services/api";
 import "./Profile.css";
 
 const EMPTY_PROFILE = {
@@ -28,7 +36,48 @@ function Profile() {
     const [message, setMessage] = useState("");
     const [messageType, setMessageType] = useState("success");
     const fileInputRef = useRef(null);
+    const [completionItems, setCompletionItems] = useState({
+    education: false,
+    skills: false,
+    experience: false,
+    resume: false,
+});
+    useEffect(() => {
+    let active = true;
 
+    const normalizeList = (data) => {
+        if (Array.isArray(data)) return data;
+        return Array.isArray(data?.results) ? data.results : [];
+    };
+
+    const loadCompletionData = async () => {
+        const results = await Promise.allSettled([
+            getEducation(),
+            getSkills(),
+            getExperience(),
+            getResumes(),
+        ]);
+
+        if (!active) return;
+
+        const hasRecords = (result) =>
+            result.status === "fulfilled" &&
+            normalizeList(result.value).length > 0;
+
+        setCompletionItems({
+            education: hasRecords(results[0]),
+            skills: hasRecords(results[1]),
+            experience: hasRecords(results[2]),
+            resume: hasRecords(results[3]),
+        });
+    };
+
+    loadCompletionData();
+
+    return () => {
+        active = false;
+    };
+}, []);
     useEffect(() => {
         let active = true;
 
@@ -172,7 +221,56 @@ function Profile() {
 
     const displayedPicture = previewUrl || (!removePicture ? profilePicture : "");
     const initial = (formData.full_name || "N").trim().charAt(0).toUpperCase() || "N";
+    const completionChecks = [
+    {
+        label: "Full name",
+        complete: Boolean(formData.full_name.trim()),
+    },
+    {
+        label: "Phone number",
+        complete: Boolean(formData.phone.trim()),
+    },
+    {
+        label: "Location",
+        complete: Boolean(formData.location.trim()),
+    },
+    {
+        label: "About me",
+        complete: Boolean(formData.bio.trim()),
+    },
+    {
+        label: "Profile picture",
+        complete: Boolean(displayedPicture),
+    },
+    {
+        label: "Education",
+        complete: completionItems.education,
+    },
+    {
+        label: "Skills",
+        complete: completionItems.skills,
+    },
+    {
+        label: "Experience",
+        complete: completionItems.experience,
+    },
+    {
+        label: "Resume",
+        complete: completionItems.resume,
+    },
+];
 
+const completedCount = completionChecks.filter(
+    (item) => item.complete
+).length;
+
+const completionPercentage = Math.round(
+    (completedCount / completionChecks.length) * 100
+);
+
+const missingItems = completionChecks.filter(
+    (item) => !item.complete
+);
     return (
         <>
         <div className="profile-page">
@@ -233,6 +331,39 @@ function Profile() {
                         <p>Complete your profile to get better career recommendations.</p>
                     </div>
                 </div>
+                <div className="profile-completion-card">
+    <div className="profile-completion-header">
+        <div>
+            <h3>Profile Completion</h3>
+            <p>
+                Complete your profile to improve your career visibility.
+            </p>
+        </div>
+
+        <strong>{completionPercentage}%</strong>
+    </div>
+
+    <div className="profile-completion-track">
+        <div
+            className="profile-completion-fill"
+            style={{ width: `${completionPercentage}%` }}
+        />
+    </div>
+
+    <p className="profile-completion-count">
+        {completedCount} of {completionChecks.length} sections completed
+    </p>
+
+    {missingItems.length > 0 ? (
+        <p className="profile-completion-missing">
+            Still needed: {missingItems.map((item) => item.label).join(", ")}
+        </p>
+    ) : (
+        <p className="profile-completion-success">
+            Your profile is complete!
+        </p>
+    )}
+</div>
 
                 {loading ? (
                     <div className="profile-loading">Loading your profile…</div>

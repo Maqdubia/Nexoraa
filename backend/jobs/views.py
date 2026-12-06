@@ -75,6 +75,22 @@ class JobListView(generics.ListAPIView):
 
             queryset = queryset.filter(pk__in=matching_jobs)
 
+        location = self.request.query_params.get("location", "").strip()
+        experience = self.request.query_params.get("experience", "").strip()
+        job_type = self.request.query_params.get("job_type", "").strip()
+        work_mode = self.request.query_params.get("work_mode", "").strip()
+
+        if location:
+            queryset = queryset.filter(location__icontains=location)
+
+        if experience:
+            queryset = queryset.filter(experience__icontains=experience)
+
+        if job_type:
+            queryset = queryset.filter(job_type__iexact=job_type)
+
+        if work_mode:
+            queryset = queryset.filter(work_mode__iexact=work_mode)
         return queryset
 
 

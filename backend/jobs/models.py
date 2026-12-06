@@ -54,12 +54,12 @@ class Job(models.Model):
 
 class JobApplication(models.Model):
     STATUS_CHOICES = [
-        ("Applied", "Applied"),
-        ("Shortlisted", "Shortlisted"),
-        ("Rejected", "Rejected"),
-        ("Selected", "Selected"),
-    ]
-
+    ("Applied", "Applied"),
+    ("Shortlisted", "Shortlisted"),
+    ("Under Interview", "Under Interview"),
+    ("Rejected", "Rejected"),
+    ("Selected", "Selected"),
+]
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,

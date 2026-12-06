@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import "./AIInterview.css";
-
+import { useNavigate } from "react-router-dom";
 const API_BASE = "/api/interviews";
 const TOTAL_QUESTIONS = 5;
 const MAX_RECORDING_SECONDS = 90;
@@ -38,6 +38,7 @@ function saveQuestionHistory(role, level, interviewType, question) {
 }
 
 function AIInterview() {
+    const navigate = useNavigate();
     const [role, setRole] = useState("Python Full Stack Developer");
     const [level, setLevel] = useState("Fresher");
     const [interviewType, setInterviewType] = useState("Technical");
@@ -497,6 +498,13 @@ async function apiRequest(endpoint, body) {
                     </p>
                 </div>
                 <div className="interview-icon">✦</div>
+                <button
+    type="button"
+    className="interview-history-link"
+    onClick={() => navigate("/interview-history")}
+>
+    View Previous Attempts
+</button>
             </header>
 
             {error && (

@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { registerUser } from "../services/api";
@@ -12,6 +11,7 @@ function Register() {
         username: "",
         email: "",
         password: "",
+        confirm_password: "",
     });
 
     const [message, setMessage] = useState("");
@@ -23,40 +23,49 @@ function Register() {
             : result.user?.role === "recruiter"
                 ? "/hr/dashboard"
                 : "/dashboard";
+
         navigate(destination, { replace: true });
     };
 
-    const handleChange = (e) => {
+    const handleChange = (event) => {
         setFormData((previous) => ({
             ...previous,
-            [e.target.name]: e.target.value,
+            [event.target.name]: event.target.value,
         }));
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
+    const handleSubmit = async (event) => {
+        event.preventDefault();
         setMessage("");
+
+        if (formData.password !== formData.confirm_password) {
+            setMessage("Passwords do not match.");
+            return;
+        }
+
+        if (formData.password.length < 10) {
+            setMessage("Password must contain at least 10 characters.");
+            return;
+        }
+
         setLoading(true);
 
         try {
             const response = await registerUser({
-                ...formData,
+                username: formData.username.trim(),
                 email: formData.email.trim().toLowerCase(),
+                password: formData.password,
             });
-
-            setMessage(
-                response.detail ||
-                "Registration received. Check your email for the verification code."
-            );
 
             navigate("/verify-email-otp", {
                 state: {
                     email: formData.email.trim().toLowerCase(),
                 },
             });
+
+            setMessage(response.detail || "Check your email for the OTP.");
         } catch (error) {
             const data = error.response?.data;
-
             let errorMessage = "Registration failed. Please try again.";
 
             if (typeof data?.detail === "string") {
@@ -64,15 +73,13 @@ function Register() {
             } else if (data && typeof data === "object") {
                 errorMessage = Object.entries(data)
                     .map(([field, errors]) => {
-                        const text = Array.isArray(errors)
+                        const value = Array.isArray(errors)
                             ? errors.join(" ")
                             : String(errors);
 
-                        return `${field}: ${text}`;
+                        return `${field}: ${value}`;
                     })
                     .join(" ");
-            } else if (error.message) {
-                errorMessage = error.message;
             }
 
             setMessage(errorMessage);
@@ -85,10 +92,7 @@ function Register() {
         <div className="auth-page">
             <div className="auth-card">
                 <h1 className="logo">Nexora</h1>
-
-                <p className="subtitle">
-                    Create your account
-                </p>
+                <p className="subtitle">Create your account</p>
 
                 <form onSubmit={handleSubmit}>
                     <div className="input-group">
@@ -129,9 +133,33 @@ function Register() {
                             value={formData.password}
                             onChange={handleChange}
                             autoComplete="new-password"
+                            minLength={10}
                             required
                         />
                     </div>
+
+                    <div className="input-group">
+                        <label htmlFor="confirm_password">
+                            Confirm Password
+                        </label>
+                        <input
+                            id="confirm_password"
+                            type="password"
+                            name="confirm_password"
+                            placeholder="Enter password again"
+                            value={formData.confirm_password}
+                            onChange={handleChange}
+                            autoComplete="new-password"
+                            minLength={10}
+                            required
+                        />
+                    </div>
+
+                    {message && (
+                        <p className="message" role="alert">
+                            {message}
+                        </p>
+                    )}
 
                     <button
                         type="submit"
@@ -141,12 +169,6 @@ function Register() {
                         {loading ? "Registering..." : "Register"}
                     </button>
                 </form>
-
-                {message && (
-                    <p className="message" role="status">
-                        {message}
-                    </p>
-                )}
 
                 <div className="divider">
                     <span>or sign up with</span>

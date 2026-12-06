@@ -654,3 +654,58 @@ transition: none;
 .job-secondary-link:hover {
     background: #F3F5EC;
 }
+/* Advanced job filters */
+
+.jobs-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin: -12px 0 28px;
+}
+
+.jobs-filter-grid input,
+.jobs-filter-grid select {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 12px 13px;
+    border: 1px solid #CFD6C8;
+    border-radius: 9px;
+    outline: none;
+    background: #FFFFFF;
+    color: #1C2418;
+    font: inherit;
+    font-size: 13px;
+}
+
+.jobs-filter-grid input:focus,
+.jobs-filter-grid select:focus {
+    border-color: #7F8D63;
+    box-shadow: 0 0 0 3px rgba(127, 141, 99, 0.13);
+}
+
+.jobs-clear-filters {
+    padding: 11px 15px;
+    border: 1px solid #CFD6C8;
+    border-radius: 9px;
+    background: #EEF1E9;
+    color: #3A4726;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.jobs-clear-filters:hover {
+    background: #CFD6C8;
+}
+
+@media (max-width: 800px) {
+    .jobs-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 520px) {
+    .jobs-filter-grid {
+        grid-template-columns: 1fr;
+    }
+}

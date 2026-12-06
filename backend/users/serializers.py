@@ -1,7 +1,8 @@
 from django.contrib.auth.models import User
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
-
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from .models import (
     UserProfile,
     Education,
@@ -17,7 +18,11 @@ from .models import (
 # =========================================
 
 class RegisterSerializer(serializers.ModelSerializer):
-    password = serializers.CharField(write_only=True)
+    password = serializers.CharField(
+        write_only=True,
+        min_length=10,
+        trim_whitespace=False,
+    )
 
     class Meta:
         model = User
@@ -34,22 +39,30 @@ class RegisterSerializer(serializers.ModelSerializer):
         return value
 
     def validate_username(self, value):
-        if User.objects.filter(username__iexact=value.strip()).exists():
+        value = value.strip()
+
+        if User.objects.filter(username__iexact=value).exists():
             raise serializers.ValidationError(
                 "This username is already taken."
             )
 
-        return value.strip()
+        return value
+
+    def validate_password(self, value):
+        try:
+            validate_password(value)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError(error.messages)
+
+        return value
 
     def create(self, validated_data):
-        user = User.objects.create_user(
+        return User.objects.create_user(
             username=validated_data["username"],
             email=validated_data["email"],
             password=validated_data["password"],
             is_active=False,
         )
-
-        return user
 
 
 

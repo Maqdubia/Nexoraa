@@ -66,3 +66,144 @@
 .empty-applications {
     margin-top: 24px;
 }
+.application-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+    gap: 12px;
+    margin: 24px 0;
+}
+
+.application-summary-card {
+    padding: 16px;
+    border: 1px solid #E1E4DA;
+    border-radius: 11px;
+    background: #FFFFFF;
+}
+
+.application-summary-card span {
+    display: block;
+    color: #687060;
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.application-summary-card strong {
+    display: block;
+    margin-top: 7px;
+    color: #3A4726;
+    font-size: 24px;
+}
+
+.application-timeline {
+    margin-top: 24px;
+    padding-top: 18px;
+    border-top: 1px solid #E1E4DA;
+}
+
+.application-timeline h3 {
+    margin: 0 0 18px;
+    color: #1C2418;
+    font-size: 15px;
+}
+
+.application-timeline ol {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.application-timeline li {
+    position: relative;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    text-align: center;
+    color: #89917F;
+    font-size: 11px;
+}
+
+.application-timeline li:not(:last-child)::after {
+    position: absolute;
+    top: 14px;
+    left: calc(50% + 17px);
+    width: calc(100% - 26px);
+    height: 2px;
+    background: #E1E4DA;
+    content: "";
+}
+
+.application-timeline li.complete:not(:last-child)::after {
+    background: #7F8D63;
+}
+
+.timeline-dot {
+    z-index: 1;
+    display: grid;
+    width: 29px;
+    height: 29px;
+    place-items: center;
+    border: 2px solid #D5DCCB;
+    border-radius: 50%;
+    background: #FFFFFF;
+    color: #687060;
+    font-weight: 700;
+}
+
+.application-timeline li.complete .timeline-dot {
+    border-color: #7F8D63;
+    background: #7F8D63;
+    color: #FFFFFF;
+}
+
+.application-timeline li.active .timeline-label {
+    color: #3A4726;
+    font-weight: 700;
+}
+
+.application-rejected-note {
+    margin-top: 20px;
+    padding: 12px;
+    border-radius: 8px;
+    background: #FAEFED;
+    color: #8C342D;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.application-selected-note {
+    margin-top: 16px;
+    color: #356747;
+    font-weight: 600;
+}
+
+.application-status.under-interview {
+    background: #F1EBDD;
+    color: #765A25;
+}
+
+@media (max-width: 520px) {
+    .application-timeline ol {
+        gap: 3px;
+    }
+
+    .application-timeline li {
+        font-size: 9px;
+    }
+
+    .timeline-dot {
+        width: 25px;
+        height: 25px;
+        font-size: 10px;
+    }
+
+    .application-timeline li:not(:last-child)::after {
+        top: 12px;
+        left: calc(50% + 14px);
+    }
+}

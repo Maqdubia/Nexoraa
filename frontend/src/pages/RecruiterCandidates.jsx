@@ -11,7 +11,13 @@ import {
 } from "../services/recruiterApi";
 import "./RecruiterCandidates.css";
 
-const STATUSES = ["Applied", "Shortlisted", "Selected", "Rejected"];
+const STATUSES = [
+    "Applied",
+    "Shortlisted",
+    "Under Interview",
+    "Selected",
+    "Rejected",
+];
 
 const initials = (name = "") =>
     name

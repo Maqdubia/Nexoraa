@@ -7,6 +7,11 @@ const API_URL = "/api/jobs/";
 function Jobs() {
     const [jobs, setJobs] = useState([]);
     const [search, setSearch] = useState("");
+    const [locationFilter, setLocationFilter] = useState("");
+const [skillFilter, setSkillFilter] = useState("");
+const [experienceFilter, setExperienceFilter] = useState("");
+const [jobTypeFilter, setJobTypeFilter] = useState("");
+const [workModeFilter, setWorkModeFilter] = useState("");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [selectedJob, setSelectedJob] = useState(null);
@@ -26,7 +31,16 @@ function Jobs() {
                 setLoading(true);
                 setError("");
 
-                const listUrl = `${API_URL}?search=${encodeURIComponent(search)}`;
+                const params = new URLSearchParams();
+
+if (search.trim()) params.set("search", search.trim());
+if (locationFilter.trim()) params.set("location", locationFilter.trim());
+if (skillFilter.trim()) params.set("skill", skillFilter.trim());
+if (experienceFilter.trim()) params.set("experience", experienceFilter.trim());
+if (jobTypeFilter) params.set("job_type", jobTypeFilter);
+if (workModeFilter) params.set("work_mode", workModeFilter);
+
+const listUrl = `${API_URL}?${params.toString()}`;
                 const savedToken = localStorage.getItem("access_token");
 
                 let response = await fetch(
@@ -74,7 +88,14 @@ function Jobs() {
         const timer = setTimeout(fetchJobs, 300);
 
         return () => clearTimeout(timer);
-    }, [search]);
+   }, [
+    search,
+    locationFilter,
+    skillFilter,
+    experienceFilter,
+    jobTypeFilter,
+    workModeFilter,
+]);
 
     // =========================================
     // SUBMIT APPLICATION IN NEXORA
@@ -236,6 +257,65 @@ function Jobs() {
                     onChange={(e) => setSearch(e.target.value)}
                 />
             </div>
+            {/* ADVANCED JOB FILTERS */}
+<div className="jobs-filter-grid">
+    <input
+        type="text"
+        placeholder="Filter by location"
+        value={locationFilter}
+        onChange={(event) => setLocationFilter(event.target.value)}
+    />
+
+    <input
+        type="text"
+        placeholder="Required skill (e.g. Python)"
+        value={skillFilter}
+        onChange={(event) => setSkillFilter(event.target.value)}
+    />
+
+    <input
+        type="text"
+        placeholder="Experience (e.g. Fresher)"
+        value={experienceFilter}
+        onChange={(event) => setExperienceFilter(event.target.value)}
+    />
+
+    <select
+        value={jobTypeFilter}
+        onChange={(event) => setJobTypeFilter(event.target.value)}
+    >
+        <option value="">All job types</option>
+        <option value="Full Time">Full Time</option>
+        <option value="Part Time">Part Time</option>
+        <option value="Internship">Internship</option>
+        <option value="Contract">Contract</option>
+    </select>
+
+    <select
+        value={workModeFilter}
+        onChange={(event) => setWorkModeFilter(event.target.value)}
+    >
+        <option value="">All work modes</option>
+        <option value="Remote">Remote</option>
+        <option value="Hybrid">Hybrid</option>
+        <option value="On-site">On-site</option>
+    </select>
+
+    <button
+        type="button"
+        className="jobs-clear-filters"
+        onClick={() => {
+            setLocationFilter("");
+            setSkillFilter("");
+            setExperienceFilter("");
+            setJobTypeFilter("");
+            setWorkModeFilter("");
+            setSearch("");
+        }}
+    >
+        Clear Filters
+    </button>
+</div>
 
             {/* RESULTS HEADING */}
             <div className="jobs-results-heading">
