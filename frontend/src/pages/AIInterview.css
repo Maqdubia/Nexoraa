@@ -932,18 +932,3 @@
         transition-duration: 0.01ms !important;
     }
 }
-.interview-history-link {
-    align-self: center;
-    padding: 11px 16px;
-    border: 1px solid #CFD6C8;
-    border-radius: 9px;
-    background: #FFFFFF;
-    color: #3A4726;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.interview-history-link:hover {
-    background: #EEF1E9;
-}
